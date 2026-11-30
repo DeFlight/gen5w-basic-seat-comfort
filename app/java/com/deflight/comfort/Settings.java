@@ -53,10 +53,10 @@ public final class Settings extends Activity {
 
         heatSwitch = new TextView(this);
         heatTemp = new TextView(this);
-        root.addView(row("Heat", "Seat heat High and steering wheel heat on when it's below", "heat_on", "heat_below", 45, HEAT, heatSwitch, heatTemp));
+        root.addView(row("Heat", "Seat heat High and steering wheel heat on when it's at or below", "heat_on", "heat_below", 45, HEAT, heatSwitch, heatTemp));
         coolSwitch = new TextView(this);
         coolTemp = new TextView(this);
-        root.addView(row("Cooling", "Seat ventilation High when it's above", "vent_on", "vent_above", 85, COOL, coolSwitch, coolTemp));
+        root.addView(row("Cooling", "Seat ventilation High when it's at or above", "vent_on", "vent_above", 85, COOL, coolSwitch, coolTemp));
 
         passenger = new CheckBox(this);
         passenger.setText("Passenger seat too");

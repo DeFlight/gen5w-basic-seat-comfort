@@ -2,8 +2,8 @@
 
 A NEMESIS package for Hyundai, Kia and Genesis Gen5W head units. At each start it reads the outside temperature and:
 
-- **below your heat temperature:** front seat heat High and the steering wheel heat on;
-- **above your cooling temperature:** front seat ventilation High.
+- **at or below your heat temperature:** front seat heat High and the steering wheel heat on;
+- **at or above your cooling temperature:** front seat ventilation High.
 
 Private build for a 2025 Hyundai Ioniq 6 Limited (US, CEEV.USA.0000.V015.012.260507). By DeFlight, LLC.
 
@@ -11,8 +11,8 @@ Private build for a 2025 Hyundai Ioniq 6 Limited (US, CEEV.USA.0000.V015.012.260
 
 Open **Comfort** (ccNC home screen card, or **Launch** in NEMESIS Manager):
 
-- **Heat** on/off, and the temperature it turns on below (default 45 °F)
-- **Cooling** on/off, and the temperature it turns on above (default 85 °F)
+- **Heat** on/off, and the temperature it turns on at or below (default 45 °F)
+- **Cooling** on/off, and the temperature it turns on at or above (default 85 °F)
 - **Passenger seat too** (default off)
 - **Test heat**, **Test cooling**, **All off**, and a status line with what happened at the last start or test
 

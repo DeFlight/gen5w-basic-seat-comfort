@@ -21,8 +21,8 @@ import java.util.regex.Pattern;
  * Gen5W Comfort's root service (NEMESIS, [service.0], run by svc/comfort.sh under app_process).
  *
  * Once per start of the car: reads the outside temperature and
- *   - below the heat temperature: front seat heat High and the steering wheel heat on;
- *   - above the cooling temperature: front seat ventilation High.
+ *   - at or below the heat temperature: front seat heat High and the steering wheel heat on;
+ *   - at or above the cooling temperature: front seat ventilation High.
  * "A start" is this service starting (the head unit booted) or the head unit waking from
  * QuickBoot's suspend: SystemClock.elapsedRealtime() counts the time asleep, uptimeMillis()
  * doesn't, so their gap jumps by the time the unit slept.
@@ -44,7 +44,7 @@ import java.util.regex.Pattern;
 public final class Comfort {
     private Comfort() {}
 
-    static final String VERSION = "1.0.0";
+    static final String VERSION = "1.0.1";
     static final File APP = new File("/data/data/com.deflight.comfort/files");
     static final int SEAT_OFF = 2, VENT_HIGH = 5, HEAT_HIGH = 8;
     static final long WAKE_GAP_MS = 60000, TEMP_WAIT_MS = 180000;
@@ -109,14 +109,14 @@ public final class Comfort {
             status("Start: no outside temperature within " + (TEMP_WAIT_MS / 1000) + " s, nothing done");
             return;
         }
-        if (heat && f < below) {
+        if (heat && f <= below) {
             heat(passenger);
-            status("Start: " + f + "°F, below " + below + "°F: seat heat High and steering wheel heat on");
-        } else if (cool && f > above) {
+            status("Start: " + f + "°F, at or below " + below + "°F: seat heat High and steering wheel heat on");
+        } else if (cool && f >= above) {
             vent(passenger);
-            status("Start: " + f + "°F, above " + above + "°F: seat ventilation High");
+            status("Start: " + f + "°F, at or above " + above + "°F: seat ventilation High");
         } else {
-            status("Start: " + f + "°F, nothing to do (heat below " + below + "°F, cooling above " + above + "°F)");
+            status("Start: " + f + "°F, nothing to do (heat at or below " + below + "°F, cooling at or above " + above + "°F)");
         }
     }
 
