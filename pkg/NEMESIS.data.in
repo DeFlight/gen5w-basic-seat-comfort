@@ -1,0 +1,24 @@
+[nemesis]
+version=1.1
+id=deflight.comfort
+name=Gen5W Comfort
+type=application,service
+package-version=@VERSION@
+short-desc="Seat heat or ventilation at start, by outside temp."
+detailed-desc="Gen5W Comfort @VERSION@ (DeFlight, LLC): at each start, below your heat temperature the front seat heat goes to High with the steering wheel heat; above your cooling temperature the seat ventilation goes to High. Set it up with Launch."
+os=any
+models=any
+
+[app.0]
+kind=apk
+path=app/Comfort.apk
+package=com.deflight.comfort
+component=com.deflight.comfort/.Settings
+
+; outside temperature at each start, and the app's tests (root)
+[service.0]
+name=comfort
+kind=sh
+path=svc/comfort.sh
+uid=root
+mode=restart
