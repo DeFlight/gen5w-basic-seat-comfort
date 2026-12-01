@@ -19,7 +19,7 @@ Open **Comfort** (ccNC home screen card, or **Launch** in NEMESIS Manager):
 ## How it works
 
 - `root/java/com/deflight/comfort/root/Comfort.java`: the root service (NEMESIS `[service.0]`, run by `pkg/svc/comfort.sh` under `app_process`).
-  - **A start:** the service starting (head unit boot), or the head unit waking from QuickBoot (`elapsedRealtime()` minus `uptimeMillis()` jumps by the time asleep).
+  - **A start:** the car's ignition (IG1, `IBCMService.getIGNStatus`, checked every 2 s) going from off to on, or the head unit booting with the car already on. The head unit often stays awake while the car is off, so its boot or wake alone misses restarts. If the ignition can't be read: the boot, or a wake from QuickBoot (`elapsedRealtime()` minus `uptimeMillis()` jumps by the time asleep).
   - **Outside temperature:** from the car's log, logged since that start: the telematics `"outTemperature"` value (°C), else the dashboard's `setOutsideTempUIAdvanced::temp = X / tempunit = U` (1 °C, 2 °F, anything else not ready). Waits up to 180 s.
   - **Calls:** the car's own, as its climate screen and HMG-API's vehicle service use them: `IUSMService.setFrontSeatHeatDrvStep` / `setFrontSeatHeatAstStep` (2 off, 3-5 ventilation, 6-8 heat; High is 5 and 8) and `IVRService.set_StrgWhlHeated_Cmd_AVN` (1 on, 0 off). Call numbers are read from the car's own interfaces (`TRANSACTION_<name>`).
 - `app/`: the settings screen. It saves `files/settings.properties`, which the service reads at each start; a test is a word (`heat`, `cool`, `off`) in `files/request`; the service writes `files/status.txt`.

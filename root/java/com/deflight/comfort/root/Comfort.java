@@ -23,9 +23,12 @@ import java.util.regex.Pattern;
  * Once per start of the car: reads the outside temperature and
  *   - at or below the heat temperature: front seat heat High and the steering wheel heat on;
  *   - at or above the cooling temperature: front seat ventilation High.
- * "A start" is this service starting (the head unit booted) or the head unit waking from
- * QuickBoot's suspend: SystemClock.elapsedRealtime() counts the time asleep, uptimeMillis()
- * doesn't, so their gap jumps by the time the unit slept.
+ * "A start" is the car's ignition (IG1, IBCMService.getIGNStatus, polled every 2 s) going from
+ * off to on, or this service starting while it's on (the head unit booted with the car on).
+ * The head unit often stays awake while the car is off (until the driver's door opens), so
+ * its boot or wake alone misses restarts. Only if the ignition can't be read: the boot, or a
+ * wake from QuickBoot's suspend (SystemClock.elapsedRealtime() counts the time asleep,
+ * uptimeMillis() doesn't, so their gap jumps by the time the unit slept).
  *
  * The calls are the car's own, the ones its climate screen and HMG-API's vehicle service use:
  *   IUSMService.setFrontSeatHeatDrvStep / setFrontSeatHeatAstStep (one step per seat:
@@ -44,7 +47,7 @@ import java.util.regex.Pattern;
 public final class Comfort {
     private Comfort() {}
 
-    static final String VERSION = "1.0.1";
+    static final String VERSION = "1.0.2";
     static final File APP = new File("/data/data/com.deflight.comfort/files");
     static final int SEAT_OFF = 2, VENT_HIGH = 5, HEAT_HIGH = 8;
     static final long WAKE_GAP_MS = 60000, TEMP_WAIT_MS = 180000;
@@ -66,9 +69,13 @@ public final class Comfort {
     }
 
     static void run() throws Exception {
-        long gap = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis();
-        boolean start = true;
+        Boolean ign = ignition();
+        log("ignition " + (ign == null ? "unreadable: starts from boot and wake instead" : ign ? "on" : "off"));
+        // the car on when the service starts (head unit booted with the car on) is a start; with the
+        // car off, the start is when it turns on
+        boolean start = ign == null || ign;
         long since = System.currentTimeMillis() - 15000;   // log lines from this boot's last moments count
+        long gap = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis();
         while (true) {
             if (start) {
                 start = false;
@@ -76,13 +83,44 @@ public final class Comfort {
             }
             request();
             Thread.sleep(2000);
+            Boolean now = ignition();
             long g = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis();
-            if (g - gap > WAKE_GAP_MS) {
+            if (now != null) {
+                if (now && Boolean.FALSE.equals(ign)) {
+                    log("ignition on: a new start");
+                    start = true;
+                    since = System.currentTimeMillis() - 5000;
+                } else if (!now && Boolean.TRUE.equals(ign)) {
+                    log("ignition off");
+                }
+                ign = now;
+            } else if (g - gap > WAKE_GAP_MS) {   // ignition unreadable: fall back to the wake from sleep
                 log("woke after " + ((g - gap) / 1000) + " s asleep: a new start");
                 start = true;
                 since = System.currentTimeMillis() - 5000;
             }
             gap = g;
+        }
+    }
+
+    /** the car's ignition (IG1) from its BCM service, or null when it can't be read */
+    static Boolean ignition() {
+        String iface = "com.hkmc.bcm.IBCMService";
+        Parcel d = Parcel.obtain(), r = Parcel.obtain();
+        try {
+            IBinder b = binder(serviceName("BCM_SERVICE", "com.hkmc.micom.bcm"));
+            if (b == null) return null;
+            java.lang.reflect.Field f = Class.forName(iface + "$Stub").getDeclaredField("TRANSACTION_getIGNStatus");
+            f.setAccessible(true);
+            d.writeInterfaceToken(iface);
+            b.transact(f.getInt(null), d, r, 0);
+            r.readException();
+            return r.readInt() != 0;
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            d.recycle();
+            r.recycle();
         }
     }
 
