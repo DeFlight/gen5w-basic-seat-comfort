@@ -21,8 +21,9 @@ import java.util.regex.Pattern;
  * Gen5W Basic Seat Comfort's root service (NEMESIS, [service.0], run by svc/comfort.sh under app_process).
  *
  * Once per start of the car: reads the outside temperature and
- *   - at or below the heat temperature: front seat heat High and the steering wheel heat on;
- *   - at or above the cooling temperature: front seat ventilation High.
+ *   - at or below the heat temperature: front seat heat at the chosen level (Low, Medium or High,
+ *     default High) and, unless "wheel_on" is false, the steering wheel heat on;
+ *   - at or above the cooling temperature: front seat ventilation at the chosen level.
  * "A start" is the car's ignition (IG1, IBCMService.getIGNStatus, polled every 2 s) going from
  * off to on, or this service starting while it's on (the head unit booted with the car on).
  * The head unit often stays awake while the car is off (until the driver's door opens), so
@@ -46,19 +47,22 @@ import java.util.regex.Pattern;
  * service instead (hmgapid vehicle / vehicle-do, listed in mod.json, the owner's consent):
  * the start is hv.ready turning 1, the temperature is outside_temp_f (climate control's, -40
  * "no reading yet" already handled by HMG-API), and the seats and wheel are seat_heat,
- * seat_vent and wheel_heat high/on. No binder calls and no log reading of its own.
+ * seat_vent and wheel_heat low|medium|high/on. No binder calls and no log reading of its own.
  *
  * Settings: the app's /data/data/com.deflight.comfort/files/settings.properties (with HMG-API:
  * HMG-API's saved values for the mod, setting-get; the test request and the status line too). The app asks
  * for a test (heat, cool, off) by writing "request" there; the result goes to status.txt.
+ * Levels: "heat_level" and "vent_level" (low, medium, high; anything else is high).
+ * While the car is on, the current outside temperature (°F, empty when off or unknown) is
+ * published every PUBLISH_MS for the app's screen: outside.txt (HMG-API: the "outside_f" value).
  */
 public final class Comfort {
     private Comfort() {}
 
-    static final String VERSION = "1.1.0";
+    static final String VERSION = "1.2.0";
     static final File APP = new File("/data/data/com.deflight.comfort/files");
-    static final int SEAT_OFF = 2, VENT_HIGH = 5, HEAT_HIGH = 8;
-    static final long WAKE_GAP_MS = 60000, TEMP_WAIT_MS = 180000, DASH_WAIT_MS = 60000;
+    static final int SEAT_OFF = 2;
+    static final long WAKE_GAP_MS = 60000, TEMP_WAIT_MS = 180000, DASH_WAIT_MS = 60000, PUBLISH_MS = 15000;
     static final SimpleDateFormat TIME = new SimpleDateFormat("MM-dd HH:mm:ss");
 
     static final Pattern OUT_TEMP = Pattern.compile("\"outTemperature\":(-?\\d+)");
@@ -87,12 +91,18 @@ public final class Comfort {
         boolean start = ign == null || ign;
         long since = System.currentTimeMillis() - 15000;   // log lines from this boot's last moments count
         long gap = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis();
+        long published = 0;
         while (true) {
             if (start) {
                 start = false;
                 onStart(since);
+                published = 0;
             }
             request();
+            if (SystemClock.elapsedRealtime() - published >= PUBLISH_MS) {
+                published = SystemClock.elapsedRealtime();
+                publishTemp(ign, since);
+            }
             Thread.sleep(2000);
             Boolean now = ignition();
             long g = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis();
@@ -103,6 +113,7 @@ public final class Comfort {
                     since = System.currentTimeMillis() - 5000;
                 } else if (!now && Boolean.TRUE.equals(ign)) {
                     log("ignition off");
+                    published = 0;
                 }
                 ign = now;
             } else if (g - gap > WAKE_GAP_MS) {   // ignition unreadable: fall back to the wake from sleep
@@ -145,6 +156,8 @@ public final class Comfort {
         boolean heat = on(s, "heat_on", true), cool = on(s, "vent_on", true);
         int below = num(s, "heat_below", 45), above = num(s, "vent_above", 85);
         boolean passenger = on(s, "passenger", false);
+        String heatLvl = level(s, "heat_level"), ventLvl = level(s, "vent_level");
+        boolean wheel = on(s, "wheel_on", true);
         if (!heat && !cool) {
             status("Start: heat and cooling both off, nothing to do");
             return;
@@ -175,11 +188,11 @@ public final class Comfort {
             return;
         }
         if (heat && f <= below) {
-            heat(passenger);
-            status("Start: " + f + "°F (" + from + "), at or below " + below + "°F: seat heat High and steering wheel heat on");
+            String used = heat(passenger, heatLvl, wheel);
+            status("Start: " + f + "°F (" + from + "), at or below " + below + "°F: seat heat " + label(used) + (wheel ? " and steering wheel heat on" : ""));
         } else if (cool && f >= above) {
-            vent(passenger);
-            status("Start: " + f + "°F (" + from + "), at or above " + above + "°F: seat ventilation High");
+            String used = vent(passenger, ventLvl);
+            status("Start: " + f + "°F (" + from + "), at or above " + above + "°F: seat ventilation " + label(used));
         } else {
             status("Start: " + f + "°F (" + from + "), nothing to do (heat at or below " + below + "°F, cooling at or above " + above + "°F)");
         }
@@ -198,37 +211,66 @@ public final class Comfort {
             what = read(r).trim();
             r.delete();
         }
-        boolean passenger = on(settings(), "passenger", false);
+        Properties set = settings();
+        boolean passenger = on(set, "passenger", false);
         try {
-            if ("heat".equals(what)) { heat(passenger); status("Test: seat heat High and steering wheel heat on"); }
-            else if ("cool".equals(what)) { vent(passenger); status("Test: seat ventilation High"); }
+            if ("heat".equals(what)) { boolean wheel = on(set, "wheel_on", true); String used = heat(passenger, level(set, "heat_level"), wheel); status("Test: seat heat " + label(used) + (wheel ? " and steering wheel heat on" : "")); }
+            else if ("cool".equals(what)) { String used = vent(passenger, level(set, "vent_level")); status("Test: seat ventilation " + label(used)); }
             else if ("off".equals(what)) { off(); status("All off: seats and steering wheel heat off"); }
         } catch (Exception e) {
             status("Test " + what + " failed: " + e.getMessage());
         }
     }
 
-    static void heat(boolean passenger) throws Exception {
+    /** seat heat at the level (low, medium, high), and the steering wheel heat on if wanted; returns the level the driver's seat got */
+    static String heat(boolean passenger, String lvl, boolean wheel) throws Exception {
         if (HMGAPI) {
-            vehicleDo("seat_heat", "driver", "high");
-            if (passenger) vehicleDo("seat_heat", "passenger", "high");
-            vehicleDo("wheel_heat", "on");
-            return;
+            String used = seatLevel("seat_heat", "driver", lvl);
+            if (passenger) seatLevel("seat_heat", "passenger", lvl);
+            if (wheel) vehicleDo("wheel_heat", "on");
+            return used;
         }
-        seat("setFrontSeatHeatDrvStep", HEAT_HIGH);
-        if (passenger) seat("setFrontSeatHeatAstStep", HEAT_HIGH);
-        wheel(1);
+        seat("setFrontSeatHeatDrvStep", 6 + rank(lvl));   // heat low-high: 6, 7, 8
+        if (passenger) seat("setFrontSeatHeatAstStep", 6 + rank(lvl));
+        if (wheel) wheel(1);
+        return lvl;
     }
 
-    static void vent(boolean passenger) throws Exception {
+    /** seat ventilation at the level; returns the level the driver's seat got */
+    static String vent(boolean passenger, String lvl) throws Exception {
         if (HMGAPI) {
-            vehicleDo("seat_vent", "driver", "high");
-            if (passenger) vehicleDo("seat_vent", "passenger", "high");
-            return;
+            String used = seatLevel("seat_vent", "driver", lvl);
+            if (passenger) seatLevel("seat_vent", "passenger", lvl);
+            return used;
         }
-        seat("setFrontSeatHeatDrvStep", VENT_HIGH);
-        if (passenger) seat("setFrontSeatHeatAstStep", VENT_HIGH);
+        seat("setFrontSeatHeatDrvStep", 3 + rank(lvl));   // ventilation low-high: 3, 4, 5
+        if (passenger) seat("setFrontSeatHeatAstStep", 3 + rank(lvl));
+        return lvl;
     }
+
+    /** a seat's level through HMG-API; a seat with two levels (low, high) refuses medium: High then */
+    static String seatLevel(String cmd, String seat, String lvl) throws Exception {
+        try {
+            vehicleDo(cmd, seat, lvl);
+            return lvl;
+        } catch (IOException e) {
+            String m = e.getMessage() == null ? "" : e.getMessage();
+            if (!"medium".equals(lvl) || !m.contains("two levels")) throw e;
+            log(seat + " seat has two levels: High instead of Medium");
+            vehicleDo(cmd, seat, "high");
+            return "high";
+        }
+    }
+
+    /** the saved level (low, medium, high); anything else, or nothing saved, is high */
+    static String level(Properties p, String k) {
+        String v = p.getProperty(k, "").trim().toLowerCase();
+        return "low".equals(v) || "medium".equals(v) ? v : "high";
+    }
+
+    static int rank(String lvl) { return "low".equals(lvl) ? 0 : "medium".equals(lvl) ? 1 : 2; }
+
+    static String label(String lvl) { return Character.toUpperCase(lvl.charAt(0)) + lvl.substring(1); }
 
     static void off() throws Exception {
         if (HMGAPI) {
@@ -369,7 +411,9 @@ public final class Comfort {
     // ---- the outside temperature ----
 
     /** °F from the newest readings logged since 'since' (wall clock): {dashboard, telematics}, each null if none */
-    static Integer[] outsideF(long since) {
+    static Integer[] outsideF(long since) { return outsideF(since, false); }
+
+    static Integer[] outsideF(long since, boolean quiet) {
         Integer telematics = null, ui = null;
         try {
             Process p = new ProcessBuilder("logcat", "-d", "-v", "time").redirectErrorStream(true).start();
@@ -396,8 +440,30 @@ public final class Comfort {
         } catch (Exception e) {
             log("log read: " + e);
         }
-        if (ui != null || telematics != null) log("outside: dashboard " + ui + "F, telematics " + telematics + "F");
+        if (!quiet && (ui != null || telematics != null)) log("outside: dashboard " + ui + "F, telematics " + telematics + "F");
         return new Integer[] {ui, telematics};
+    }
+
+    static String shownTemp = null;
+
+    /** the current outside temperature (°F) for the app's screen; empty with the car off or no reading. Written only when it changes */
+    static void publishTemp(Boolean ign, long since) {
+        String v = "";
+        if (!Boolean.FALSE.equals(ign)) {
+            Integer f = null;
+            if (HMGAPI) {
+                String t = vehicle("outside_temp_f");
+                try { if (t != null) f = Math.round(Float.parseFloat(t)); } catch (NumberFormatException e) { /* none yet */ }
+            } else {
+                Integer[] r = outsideF(since, true);
+                f = r[0] != null ? r[0] : r[1];
+            }
+            if (f != null) v = String.valueOf(f);
+        }
+        if (v.equals(shownTemp)) return;
+        shownTemp = v;
+        if (HMGAPI) { hmgapiPut("outside_f", v); return; }
+        writeApp("outside.txt", v);
     }
 
     /** a logcat -v time line's time (this year), or 0 */
@@ -462,14 +528,19 @@ public final class Comfort {
             hmgapiPut("status", TIME.format(new Date()) + "  " + s);
             return;
         }
+        writeApp("status.txt", TIME.format(new Date()) + "  " + s + "\n");
+    }
+
+    /** a file in the app's folder, readable by the app */
+    static void writeApp(String name, String text) {
         if (!APP.isDirectory()) return;
-        File f = new File(APP, "status.txt");
+        File f = new File(APP, name);
         try {
             FileOutputStream out = new FileOutputStream(f);
-            try { out.write((TIME.format(new Date()) + "  " + s + "\n").getBytes("UTF-8")); } finally { out.close(); }
+            try { out.write(text.getBytes("UTF-8")); } finally { out.close(); }
             f.setReadable(true, false);
         } catch (IOException e) {
-            log("status: " + e);
+            log(name + ": " + e);
         }
     }
 

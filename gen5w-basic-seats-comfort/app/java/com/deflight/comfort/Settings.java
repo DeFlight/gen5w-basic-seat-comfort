@@ -22,11 +22,12 @@ import java.io.FileOutputStream;
 import java.util.Properties;
 
 /**
- * Basic Seat Comfort's settings: the heat and cooling temperatures, the passenger seat, and tests.
+ * Basic Seat Comfort's settings: the heat and cooling temperatures and levels (Low, Medium, High),
+ * the passenger seat, tests, and the outside temperature now (published by the service).
  * Saved at once, and read by the service at each start. NEMESIS only: files/settings.properties;
  * a test is a word in files/request (heat, cool, off) and the service writes files/status.txt.
  * With HMG-API: the same keys in HMG-API's saved values for the mod (Route), "request" and
- * "status" included, through hmgapid (Daemon), off the UI thread.
+ * "status" and "outside_f" included, through hmgapid (Daemon), off the UI thread.
  *
  * Looks like DeFlight's other Gen5W apps (Button Mapper, Light Studio): the car's day or night
  * colours, the cyan of the app-menu tiles, light titles and rounded cards.
@@ -63,9 +64,10 @@ public final class Settings extends Activity {
     final Handler ui = new Handler();
     /** the HMG-API version's calls to hmgapid, one at a time, off the UI thread */
     final java.util.concurrent.ExecutorService bg = java.util.concurrent.Executors.newSingleThreadExecutor();
-    static final String[] KEYS = { "heat_on", "heat_below", "vent_on", "vent_above", "passenger" };
+    static final String[] KEYS = { "heat_on", "heat_below", "heat_level", "wheel_on", "vent_on", "vent_above", "vent_level", "passenger" };
+    static final String[] LEVELS = { "low", "medium", "high" }, LEVEL_NAMES = { "Low", "Medium", "High" };
     Typeface light, regular, bold;
-    TextView status;
+    TextView status, outside;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -106,7 +108,6 @@ public final class Settings extends Activity {
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(32), dp(14), dp(32), dp(14));
-        page.setBackgroundDrawable(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { BG_TOP, BG_BOTTOM }));
 
         // header: title and subtitle, close
         LinearLayout head = new LinearLayout(this);
@@ -116,6 +117,17 @@ public final class Settings extends Activity {
         titles.addView(text("Basic Seat Comfort", 26, TEXT, light));
         titles.addView(text("Each time the car starts, by the outside temperature on the dashboard", 14, TEXT_2, regular));
         head.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        // the outside temperature now, from the service (empty: the car is off or there's no reading)
+        LinearLayout now = new LinearLayout(this);
+        now.setOrientation(LinearLayout.VERTICAL);
+        now.setGravity(Gravity.END);
+        now.setPadding(dp(18), dp(6), dp(18), dp(6));
+        now.setBackgroundDrawable(round(CARD, CARD_EDGE, dp(14)));
+        now.addView(text("Outside now", 13, TEXT_2, regular));
+        outside = text("--", 28, ACCENT, bold);
+        outside.setGravity(Gravity.END);
+        now.addView(outside);
+        head.addView(now);
         TextView close = text("✕", 26, TEXT_2, light);
         close.setGravity(Gravity.CENTER);
         close.setBackgroundDrawable(pressable(Color.TRANSPARENT, PRESS, 0, dp(28)));
@@ -131,12 +143,12 @@ public final class Settings extends Activity {
         LinearLayout cards = new LinearLayout(this);
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         hl.rightMargin = dp(8);
-        cards.addView(card("Heat", "Seat heat High and steering wheel heat on, at or below",
-                "heat_on", "heat_below", 45, HEAT), hl);
+        cards.addView(card("Heat", "Seat heat on, at or below",
+                "heat_on", "heat_below", 45, HEAT, "heat_level", "Seat heat level"), hl);
         LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         vl.leftMargin = dp(8);
-        cards.addView(card("Cooling", "Seat ventilation High, at or above",
-                "vent_on", "vent_above", 85, COOL), vl);
+        cards.addView(card("Cooling", "Seat ventilation on, at or above",
+                "vent_on", "vent_above", 85, COOL, "vent_level", "Seat ventilation level"), vl);
         LinearLayout.LayoutParams csl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         csl.topMargin = dp(16);
         page.addView(cards, csl);
@@ -163,12 +175,18 @@ public final class Settings extends Activity {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         sl.topMargin = dp(16);
         page.addView(status, sl);
-        setContentView(page);
+        // scrolls if the screen is short; the gradient is the scroll view's
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.setFillViewport(true);
+        sv.setBackgroundDrawable(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { BG_TOP, BG_BOTTOM }));
+        sv.addView(page, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        setContentView(sv);
         showStatus();
     }
 
-    /** a heat or cooling card: name and Off | On, what it does, − temperature + */
-    View card(String name, String what, final String onKey, final String tempKey, final int def, final int colour) {
+    /** a heat or cooling card: name and Off | On, what it does, − temperature +, Low | Medium | High */
+    View card(String name, String what, final String onKey, final String tempKey, final int def, final int colour,
+              final String levelKey, String levelTitle) {
         final LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(dp(22), dp(16), dp(22), dp(18));
@@ -224,6 +242,32 @@ public final class Settings extends Activity {
         LinearLayout.LayoutParams stl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         stl.topMargin = dp(10);
         c.addView(step, stl);
+
+        // the level it goes to
+        TextView lt = text(levelTitle, 14, TEXT_2, regular);
+        lt.setPadding(0, dp(10), 0, dp(6));
+        c.addView(lt);
+        LinearLayout lv = new LinearLayout(this);
+        String cur = s.getProperty(levelKey, "high");
+        for (int k = 0; k < 3; k++) {
+            final String want = LEVELS[k];
+            boolean sel = want.equals(cur) || (k == 2 && !"low".equals(cur) && !"medium".equals(cur));
+            TextView lb = text(LEVEL_NAMES[k], 17, sel ? ON_ACCENT : TEXT, sel ? bold : regular);
+            lb.setGravity(Gravity.CENTER);
+            lb.setBackgroundDrawable(sel ? round(colour, 0, dp(12)) : pressable(Color.TRANSPARENT, PRESS, CARD_EDGE, dp(12)));
+            lb.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    s.setProperty(levelKey, want);
+                    save();
+                    build();
+                }
+            });
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), 1);
+            if (k > 0) p.leftMargin = dp(8);
+            lv.addView(lb, p);
+        }
+        c.addView(lv);
+        if ("heat_level".equals(levelKey)) c.addView(checkbox("wheel_on", "Steering wheel heat too", true));   // heat card only
         return c;
     }
 
@@ -236,9 +280,11 @@ public final class Settings extends Activity {
         return b;
     }
 
-    /** Passenger seat too: a checkbox like Button Mapper's */
-    View passenger() {
-        final boolean on = "true".equals(s.getProperty("passenger", "false"));
+    View passenger() { return checkbox("passenger", "Passenger seat too", false); }
+
+    /** a checkbox like Button Mapper's: Passenger seat too, Steering wheel heat too */
+    View checkbox(final String key, String label, boolean def) {
+        final boolean on = "true".equals(s.getProperty(key, String.valueOf(def)));
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(6), dp(6), dp(12), dp(6));
@@ -247,12 +293,12 @@ public final class Settings extends Activity {
         box.setGravity(Gravity.CENTER);
         box.setBackgroundDrawable(round(on ? ACCENT : Color.TRANSPARENT, on ? 0 : TEXT_3, dp(6)));
         r.addView(box, new LinearLayout.LayoutParams(dp(30), dp(30)));
-        TextView l = text("Passenger seat too", 17, TEXT, regular);
+        TextView l = text(label, 17, TEXT, regular);
         l.setPadding(dp(12), 0, 0, 0);
         r.addView(l);
         r.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                s.setProperty("passenger", String.valueOf(!on));
+                s.setProperty(key, String.valueOf(!on));
                 save();
                 build();
             }
@@ -281,6 +327,10 @@ public final class Settings extends Activity {
         return t;
     }
 
+    void showOutside(String f) {
+        if (outside != null) outside.setText(f == null || f.trim().length() == 0 ? "--" : f.trim() + "°F");
+    }
+
     void showStatus() {
         if (status == null) return;
         if (!Route.NEMESIS_ONLY) {
@@ -288,6 +338,8 @@ public final class Settings extends Activity {
                 String t;
                 try {
                     org.json.JSONObject o = saved();
+                    final String out = o.optString("outside_f", "");
+                    ui.post(new Runnable() { @Override public void run() { showOutside(out); } });
                     if (o.optString("request", "").length() > 0) return;   // the service hasn't taken the test yet
                     t = o.optString("status", "");
                 } catch (Exception e) {
@@ -298,6 +350,8 @@ public final class Settings extends Activity {
             }});
             return;
         }
+        File o = new File(getFilesDir(), "outside.txt");
+        showOutside(o.isFile() ? read(o) : "");
         if (new File(getFilesDir(), "request").isFile()) return;   // the service hasn't taken the test yet
         File f = new File(getFilesDir(), "status.txt");
         String t = f.isFile() ? read(f).trim() : "";
@@ -342,7 +396,7 @@ public final class Settings extends Activity {
     }
 
     void save() {
-        for (String[] d : new String[][] { { "heat_on", "true" }, { "heat_below", "45" }, { "vent_on", "true" }, { "vent_above", "85" }, { "passenger", "false" } }) {
+        for (String[] d : new String[][] { { "heat_on", "true" }, { "heat_below", "45" }, { "heat_level", "high" }, { "wheel_on", "true" }, { "vent_on", "true" }, { "vent_above", "85" }, { "vent_level", "high" }, { "passenger", "false" } }) {
             if (s.getProperty(d[0]) == null) s.setProperty(d[0], d[1]);
         }
         if (!Route.NEMESIS_ONLY) {

@@ -1,13 +1,13 @@
 {
   "id": "gen5w-basic-seats-comfort",
   "name": "Gen5W Basic Seat Comfort",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "hmgapi": ">=1.0.0",
   "authors": [
     "DeFlight, LLC"
   ],
   "license": "MIT",
-  "description": "Each time the car starts, reads the outside temperature: at or below your heat temperature the front seat heat goes to High with the steering wheel heat on; at or above your cooling temperature the seat ventilation goes to High; in between, nothing. Two temperatures, Passenger seat too, and Test heat / Test cooling on its screen. Uses HMG-API's vehicle readings and seat commands (allow them in the HMG-API app). Open it from the Basic Seat Comfort tile in the app menu.",
+  "description": "Each time the car starts, reads the outside temperature: at or below your heat temperature the front seat heat goes on with the steering wheel heat; at or above your cooling temperature the seat ventilation goes on; in between, nothing. Each has a level you pick: Low, Medium or High (default High). Two temperatures, Steering wheel heat too, Passenger seat too, the outside temperature now, and Test heat / Test cooling on its screen. Uses HMG-API's vehicle readings and seat commands (allow them in the HMG-API app). Open it from the Basic Seat Comfort tile in the app menu.",
   "apps": [
     {
       "apk": "app/Comfort.apk",
