@@ -48,7 +48,7 @@ import java.util.regex.Pattern;
 public final class Comfort {
     private Comfort() {}
 
-    static final String VERSION = "1.0.4";
+    static final String VERSION = "1.0.5";
     static final File APP = new File("/data/data/com.deflight.comfort/files");
     static final int SEAT_OFF = 2, VENT_HIGH = 5, HEAT_HIGH = 8;
     static final long WAKE_GAP_MS = 60000, TEMP_WAIT_MS = 180000, DASH_WAIT_MS = 60000;

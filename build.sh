@@ -8,7 +8,7 @@ set -eu
 cd "$(dirname "$0")"
 : "${ANDROID_JAR:?}" "${BUILD_TOOLS:?}" "${APP_KEYSTORE:?}" "${APP_KEYSTORE_PASS:?}"
 JAVAC=${JAVAC:-javac}
-V=1.0.4
+V=1.0.5
 B=out/build
 rm -rf out && mkdir -p $B/app/cls $B/app/dex $B/root/cls $B/root/dex $B/pkg/app $B/pkg/bin $B/usb/packages
 
@@ -28,6 +28,7 @@ $JAVAC --release 8 -encoding UTF-8 -nowarn -cp "$ANDROID_JAR" -d $B/root/cls $(f
 
 sed "s/@VERSION@/$V/g" pkg/NEMESIS.data.in > $B/pkg/NEMESIS.data
 cp -r pkg/svc $B/pkg/ && chmod 755 $B/pkg/svc/*.sh
+cp app/res/drawable/ic_launcher.png $B/pkg/icon.png   # favicon: the Store, My Packages and Package Manager
 P=gen5w-comfort-v$V-package.zip
 (cd $B/pkg && find . -exec touch -d '2026-01-01 00:00:00' {} + && find . -type f | LC_ALL=C sort | sed 's|^\./||' | TZ=UTC zip -X -D -q ../../$P -@)
 cp out/$P $B/usb/packages/deflight.comfort.zip

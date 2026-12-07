@@ -1,8 +1,9 @@
 [nemesis]
-version=1.1
+version=1.2
 id=deflight.comfort
 name=Gen5W Comfort
 type=application,service
+favicon=icon.png
 package-version=@VERSION@
 short-desc="Seat heat or ventilation at start, by outside temp."
 detailed-desc="Gen5W Comfort @VERSION@ (DeFlight, LLC): at each start, below your heat temperature the front seat heat goes to High with the steering wheel heat; above your cooling temperature the seat ventilation goes to High. Set it up with Launch."
