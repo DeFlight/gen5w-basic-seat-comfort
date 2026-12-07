@@ -3,13 +3,16 @@ package com.deflight.comfort;
 import android.app.Activity;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.os.Bundle;
 import android.os.Handler;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -19,72 +22,62 @@ import java.io.FileOutputStream;
 import java.util.Properties;
 
 /**
- * Gen5W Comfort's settings: the heat and cooling temperatures, the passenger seat, and tests.
+ * Basic Seat Comfort's settings: the heat and cooling temperatures, the passenger seat, and tests.
  * Saved at once to files/settings.properties, which the root service reads at each start.
- * A test is a word in files/request (heat, cool, off) that the root service carries out.
+ * A test is a word in files/request (heat, cool, off) that the root service carries out; it
+ * writes what happened to files/status.txt.
+ *
+ * Looks like DeFlight's other Gen5W apps (Button Mapper, Light Studio): the car's day or night
+ * colours, the cyan of the app-menu tiles, light titles and rounded cards.
  */
 public final class Settings extends Activity {
-    static final int BG = 0xFF101418, CARD = 0xFF1C232B, TEXT = 0xFFFFFFFF, TEXT_2 = 0xFF9AA5B1,
-            HEAT = 0xFFFF8A3D, COOL = 0xFF4DA3FF, OFF = 0xFF5A6570;
+    int BG_TOP, BG_BOTTOM, CARD, CARD_EDGE, ACCENT, ACCENT_PRESSED, ON_ACCENT, TEXT, TEXT_2, TEXT_3,
+        CHIP, PRESS, HEAT, COOL;
+
+    void palette(boolean night) {
+        if (night) {
+            BG_TOP = 0xFF0E121A; BG_BOTTOM = 0xFF06080C;
+            CARD = 0xFF161C27; CARD_EDGE = 0xFF263042;
+            ACCENT = 0xFF35C9DC; ACCENT_PRESSED = 0xFF5FDCEB; ON_ACCENT = 0xFF061016;
+            TEXT = 0xFFF2F5F8; TEXT_2 = 0xFF9AA4B2; TEXT_3 = 0xFF677180;
+            CHIP = 0x14FFFFFF; PRESS = 0x14FFFFFF;
+            HEAT = 0xFFFF8A5C; COOL = 0xFF5CB8FF;
+        } else {
+            BG_TOP = 0xFFF1F4F8; BG_BOTTOM = 0xFFE1E6ED;
+            CARD = 0xFFFFFFFF; CARD_EDGE = 0xFFD2D9E2;
+            ACCENT = 0xFF087D8F; ACCENT_PRESSED = 0xFF06697A; ON_ACCENT = 0xFFFFFFFF;
+            TEXT = 0xFF121821; TEXT_2 = 0xFF4A5563; TEXT_3 = 0xFF66707E;
+            CHIP = 0x10000000; PRESS = 0x18000000;
+            HEAT = 0xFFD9531E; COOL = 0xFF1A73C9;
+        }
+    }
+
+    /** follows the car's display, like Button Mapper and Light Studio */
+    boolean night() {
+        return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
 
     final Properties s = new Properties();
     final Handler ui = new Handler();
-    TextView status, heatTemp, coolTemp, heatSwitch, coolSwitch;
-    CheckBox passenger;
+    Typeface light, regular, bold;
+    TextView status;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        light = Typeface.create("sans-serif-light", Typeface.NORMAL);
+        regular = Typeface.create("sans-serif", Typeface.NORMAL);
+        bold = Typeface.create("sans-serif", Typeface.BOLD);
         load();
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BG);
-        root.setPadding(dp(40), dp(24), dp(40), dp(24));
+        build();
+    }
 
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = text("Comfort", 30, TEXT, true);
-        head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView close = button("Close", OFF);
-        close.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { finish(); } });
-        head.addView(close);
-        root.addView(head);
-        root.addView(text("At each start, from the outside temperature.", 17, TEXT_2, false));
-
-        heatSwitch = new TextView(this);
-        heatTemp = new TextView(this);
-        root.addView(row("Heat", "Seat heat High and steering wheel heat on when it's at or below", "heat_on", "heat_below", 45, HEAT, heatSwitch, heatTemp));
-        coolSwitch = new TextView(this);
-        coolTemp = new TextView(this);
-        root.addView(row("Cooling", "Seat ventilation High when it's at or above", "vent_on", "vent_above", 85, COOL, coolSwitch, coolTemp));
-
-        passenger = new CheckBox(this);
-        passenger.setText("Passenger seat too");
-        passenger.setTextColor(TEXT);
-        passenger.setTextSize(19);
-        passenger.setChecked("true".equals(s.getProperty("passenger", "false")));
-        passenger.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { s.setProperty("passenger", String.valueOf(passenger.isChecked())); save(); }
-        });
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        pl.topMargin = dp(12);
-        root.addView(passenger, pl);
-
-        LinearLayout tests = new LinearLayout(this);
-        tests.setGravity(Gravity.CENTER_VERTICAL);
-        tests.addView(test("Test heat", "heat", HEAT));
-        tests.addView(test("Test cooling", "cool", COOL));
-        tests.addView(test("All off", "off", OFF));
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tl.topMargin = dp(16);
-        root.addView(tests, tl);
-
-        status = text("", 17, TEXT_2, false);
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        sl.topMargin = dp(16);
-        root.addView(status, sl);
-        setContentView(root);
-        showStatus();
+    /** the car switched day/night: redraw */
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        build();
     }
 
     @Override
@@ -103,44 +96,117 @@ public final class Settings extends Activity {
         @Override public void run() { showStatus(); ui.postDelayed(this, 1500); }
     };
 
-    /** a heat or cooling card: switch, words, − temperature + */
-    View row(String name, String what, final String onKey, final String tempKey, int def, final int color, final TextView sw, final TextView temp) {
-        LinearLayout r = new LinearLayout(this);
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(dp(20), dp(14), dp(20), dp(14));
-        r.setBackgroundDrawable(round(CARD, dp(14)));
+    void build() {
+        palette(night());
+        getWindow().setBackgroundDrawable(new ColorDrawable(BG_BOTTOM));
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(32), dp(14), dp(32), dp(14));
+        page.setBackgroundDrawable(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { BG_TOP, BG_BOTTOM }));
 
-        sw.setTextSize(19);
-        sw.setTypeface(Typeface.DEFAULT_BOLD);
-        sw.setGravity(Gravity.CENTER);
-        sw.setPadding(dp(18), dp(12), dp(18), dp(12));
-        final boolean[] on = { "true".equals(s.getProperty(onKey, "true")) };
-        paintSwitch(sw, on[0], color);
-        sw.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                on[0] = !on[0];
-                s.setProperty(onKey, String.valueOf(on[0]));
-                save();
-                paintSwitch(sw, on[0], color);
-            }
+        // header: title and subtitle, close
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.addView(text("Basic Seat Comfort", 26, TEXT, light));
+        titles.addView(text("Each time the car starts, by the outside temperature on the dashboard", 14, TEXT_2, regular));
+        head.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView close = text("✕", 26, TEXT_2, light);
+        close.setGravity(Gravity.CENTER);
+        close.setBackgroundDrawable(pressable(Color.TRANSPARENT, PRESS, 0, dp(28)));
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { finish(); }
         });
-        r.addView(sw, new LinearLayout.LayoutParams(dp(110), ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(dp(56), dp(56));
+        cl.leftMargin = dp(16);
+        head.addView(close, cl);
+        page.addView(head);
 
-        LinearLayout words = new LinearLayout(this);
-        words.setOrientation(LinearLayout.VERTICAL);
-        words.setPadding(dp(20), 0, dp(12), 0);
-        words.addView(text(name, 22, TEXT, true));
-        words.addView(text(what, 17, TEXT_2, false));
-        r.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        // the two cards side by side
+        LinearLayout cards = new LinearLayout(this);
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        hl.rightMargin = dp(8);
+        cards.addView(card("Heat", "Seat heat High and steering wheel heat on, at or below",
+                "heat_on", "heat_below", 45, HEAT), hl);
+        LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        vl.leftMargin = dp(8);
+        cards.addView(card("Cooling", "Seat ventilation High, at or above",
+                "vent_on", "vent_above", 85, COOL), vl);
+        LinearLayout.LayoutParams csl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        csl.topMargin = dp(16);
+        page.addView(cards, csl);
 
+        // passenger seat, then the tests
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(18), dp(12), dp(18), dp(12));
+        bar.setBackgroundDrawable(round(CARD, CARD_EDGE, dp(16)));
+        bar.addView(passenger());
+        bar.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        bar.addView(text("Try it now:", 16, TEXT_2, regular));
+        bar.addView(chip("Test heat", "heat", true));
+        bar.addView(chip("Test cooling", "cool", true));
+        bar.addView(chip("All off", "off", false));
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bl.topMargin = dp(16);
+        page.addView(bar, bl);
+
+        // what happened at the last start or test
+        status = text("", 15, TEXT_2, regular);
+        status.setPadding(dp(16), dp(8), dp(16), dp(8));
+        status.setBackgroundDrawable(round(CHIP, 0, dp(16)));
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sl.topMargin = dp(16);
+        page.addView(status, sl);
+        setContentView(page);
+        showStatus();
+    }
+
+    /** a heat or cooling card: name and Off | On, what it does, − temperature + */
+    View card(String name, String what, final String onKey, final String tempKey, final int def, final int colour) {
+        final LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(22), dp(16), dp(22), dp(18));
+        c.setBackgroundDrawable(round(CARD, CARD_EDGE, dp(16)));
+
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(text(name, 22, TEXT, regular), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        final boolean on = "true".equals(s.getProperty(onKey, "true"));
+        LinearLayout seg = new LinearLayout(this);
+        seg.setPadding(dp(4), dp(4), dp(4), dp(4));
+        seg.setBackgroundDrawable(round(CHIP, 0, dp(22)));
+        String[] names = { "Off", "On" };
+        for (int k = 0; k < 2; k++) {
+            final boolean want = k == 1;
+            boolean sel = want == on;
+            TextView t = text(names[k], 16, sel ? ON_ACCENT : TEXT_2, sel ? bold : regular);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(dp(22), dp(8), dp(22), dp(8));
+            t.setBackgroundDrawable(sel ? round(ACCENT, 0, dp(18)) : pressable(0, PRESS, 0, dp(18)));
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    s.setProperty(onKey, String.valueOf(want));
+                    save();
+                    build();
+                }
+            });
+            seg.addView(t);
+        }
+        top.addView(seg);
+        c.addView(top);
+
+        TextView w = text(what, 15, TEXT_2, regular);
+        w.setPadding(0, dp(6), 0, 0);
+        c.addView(w);
+
+        LinearLayout step = new LinearLayout(this);
+        step.setGravity(Gravity.CENTER);
         final int[] t = { num(tempKey, def) };
-        temp.setTextSize(30);
-        temp.setTypeface(Typeface.DEFAULT_BOLD);
-        temp.setTextColor(color);
+        final TextView temp = text(t[0] + "°F", 40, on ? colour : TEXT_3, light);
         temp.setGravity(Gravity.CENTER);
-        temp.setText(t[0] + "°F");
-        TextView minus = button("−", OFF), plus = button("+", OFF);
-        View.OnClickListener step = new View.OnClickListener() {
+        View.OnClickListener change = new View.OnClickListener() {
             @Override public void onClick(View v) {
                 t[0] = Math.max(-20, Math.min(120, t[0] + ("+".equals(v.getTag()) ? 1 : -1)));
                 s.setProperty(tempKey, String.valueOf(t[0]));
@@ -148,45 +214,71 @@ public final class Settings extends Activity {
                 temp.setText(t[0] + "°F");
             }
         };
-        minus.setTag("-");
-        plus.setTag("+");
-        minus.setOnClickListener(step);
-        plus.setOnClickListener(step);
-        r.addView(minus, new LinearLayout.LayoutParams(dp(80), dp(64)));
-        r.addView(temp, new LinearLayout.LayoutParams(dp(130), ViewGroup.LayoutParams.WRAP_CONTENT));
-        r.addView(plus, new LinearLayout.LayoutParams(dp(80), dp(64)));
-
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(16);
-        r.setLayoutParams(lp);
-        return r;
+        step.addView(round("−", change), new LinearLayout.LayoutParams(dp(64), dp(64)));
+        step.addView(temp, new LinearLayout.LayoutParams(dp(170), ViewGroup.LayoutParams.WRAP_CONTENT));
+        step.addView(round("+", change), new LinearLayout.LayoutParams(dp(64), dp(64)));
+        LinearLayout.LayoutParams stl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        stl.topMargin = dp(10);
+        c.addView(step, stl);
+        return c;
     }
 
-    void paintSwitch(TextView sw, boolean on, int color) {
-        sw.setText(on ? "ON" : "OFF");
-        sw.setTextColor(on ? Color.BLACK : TEXT);
-        sw.setBackgroundDrawable(round(on ? color : OFF, dp(24)));
-    }
-
-    View test(String label, final String what, int color) {
-        TextView b = button(label, color);
-        b.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                write(new File(getFilesDir(), "request"), what);
-                status.setText("Asked: " + what + " …");
-            }
-        });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(64), 1);
-        lp.rightMargin = dp(12);
-        b.setLayoutParams(lp);
+    TextView round(String sign, View.OnClickListener l) {
+        TextView b = text(sign, 28, TEXT, light);
+        b.setGravity(Gravity.CENTER);
+        b.setTag("−".equals(sign) ? "-" : "+");
+        b.setBackgroundDrawable(pressable(Color.TRANSPARENT, PRESS, CARD_EDGE, dp(32)));
+        b.setOnClickListener(l);
         return b;
     }
 
+    /** Passenger seat too: a checkbox like Button Mapper's */
+    View passenger() {
+        final boolean on = "true".equals(s.getProperty("passenger", "false"));
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(dp(6), dp(6), dp(12), dp(6));
+        r.setBackgroundDrawable(pressable(Color.TRANSPARENT, PRESS, 0, dp(12)));
+        TextView box = text(on ? "✓" : "", 18, ON_ACCENT, bold);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundDrawable(round(on ? ACCENT : Color.TRANSPARENT, on ? 0 : TEXT_3, dp(6)));
+        r.addView(box, new LinearLayout.LayoutParams(dp(30), dp(30)));
+        TextView l = text("Passenger seat too", 17, TEXT, regular);
+        l.setPadding(dp(12), 0, 0, 0);
+        r.addView(l);
+        r.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                s.setProperty("passenger", String.valueOf(!on));
+                save();
+                build();
+            }
+        });
+        return r;
+    }
+
+    TextView chip(String label, final String what, boolean main) {
+        TextView t = text(label, 16, main ? ON_ACCENT : TEXT, main ? bold : regular);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(20), dp(10), dp(20), dp(10));
+        t.setBackgroundDrawable(main ? pressable(ACCENT, ACCENT_PRESSED, 0, dp(18)) : pressable(Color.TRANSPARENT, PRESS, CARD_EDGE, dp(18)));
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                write(new File(getFilesDir(), "request"), what);
+                status.setText("Sending: " + what + " …");
+            }
+        });
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.leftMargin = dp(10);
+        t.setLayoutParams(p);
+        return t;
+    }
+
     void showStatus() {
+        if (status == null) return;
+        if (new File(getFilesDir(), "request").isFile()) return;   // the service hasn't taken the test yet
         File f = new File(getFilesDir(), "status.txt");
         String t = f.isFile() ? read(f).trim() : "";
-        if (new File(getFilesDir(), "request").isFile()) return;   // the service hasn't taken the test yet
-        status.setText(t.length() == 0 ? "Nothing yet: the service reports here after the next start or test." : t);
+        status.setText(t.length() == 0 ? "Nothing yet: what happened at the next start or test shows here." : t);
     }
 
     // ---- settings ----
@@ -210,7 +302,7 @@ public final class Settings extends Activity {
         try {
             File tmp = new File(getFilesDir(), "settings.tmp");
             FileOutputStream out = new FileOutputStream(tmp);
-            try { s.store(out, "Gen5W Comfort"); } finally { out.close(); }
+            try { s.store(out, "Basic Seat Comfort"); } finally { out.close(); }
             tmp.renameTo(new File(getFilesDir(), "settings.properties"));
         } catch (Exception e) {
             if (status != null) status.setText("Couldn't save: " + e.getMessage());
@@ -239,29 +331,31 @@ public final class Settings extends Activity {
 
     // ---- views ----
 
-    TextView text(String t, int sp, int color, boolean bold) {
+    TextView text(String t, int sp, int colour, Typeface face) {
         TextView v = new TextView(this);
         v.setText(t);
-        v.setTextSize(sp);
-        v.setTextColor(color);
-        if (bold) v.setTypeface(Typeface.DEFAULT_BOLD);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        v.setTextColor(colour);
+        v.setTypeface(face);
         return v;
     }
 
-    TextView button(String t, int color) {
-        TextView v = text(t, 20, color == OFF ? TEXT : Color.BLACK, true);
-        v.setGravity(Gravity.CENTER);
-        v.setPadding(dp(20), dp(10), dp(20), dp(10));
-        v.setBackgroundDrawable(round(color, dp(14)));
-        return v;
+    int dp(int v) {
+        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
     }
 
-    GradientDrawable round(int color, int r) {
+    static GradientDrawable round(int fill, int edge, int radius) {
         GradientDrawable g = new GradientDrawable();
-        g.setColor(color);
-        g.setCornerRadius(r);
+        g.setColor(fill);
+        g.setCornerRadius(radius);
+        if (edge != 0) g.setStroke(2, edge);
         return g;
     }
 
-    int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
+    static Drawable pressable(int fill, int pressed, int edge, int radius) {
+        StateListDrawable s = new StateListDrawable();
+        s.addState(new int[] { android.R.attr.state_pressed }, round(pressed, edge, radius));
+        s.addState(new int[0], round(fill, edge, radius));
+        return s;
+    }
 }

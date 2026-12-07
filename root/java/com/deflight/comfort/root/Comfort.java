@@ -18,7 +18,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Gen5W Comfort's root service (NEMESIS, [service.0], run by svc/comfort.sh under app_process).
+ * Gen5W Basic Seat Comfort's root service (NEMESIS, [service.0], run by svc/comfort.sh under app_process).
  *
  * Once per start of the car: reads the outside temperature and
  *   - at or below the heat temperature: front seat heat High and the steering wheel heat on;
@@ -48,7 +48,7 @@ import java.util.regex.Pattern;
 public final class Comfort {
     private Comfort() {}
 
-    static final String VERSION = "1.0.5";
+    static final String VERSION = "1.1.0";
     static final File APP = new File("/data/data/com.deflight.comfort/files");
     static final int SEAT_OFF = 2, VENT_HIGH = 5, HEAT_HIGH = 8;
     static final long WAKE_GAP_MS = 60000, TEMP_WAIT_MS = 180000, DASH_WAIT_MS = 60000;
@@ -59,7 +59,7 @@ public final class Comfort {
     static final Pattern LOG_TIME = Pattern.compile("^(\\d\\d)-(\\d\\d) (\\d\\d):(\\d\\d):(\\d\\d)\\.(\\d\\d\\d)");
 
     public static void main(String[] args) {
-        log("Gen5W Comfort service " + VERSION + " starting");
+        log("Gen5W Basic Seat Comfort service " + VERSION + " starting");
         try {
             waitForService(usmName());
             run();

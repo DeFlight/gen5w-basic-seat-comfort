@@ -1,0 +1,71 @@
+name: Something doesn't work
+description: Seats or steering wheel heat that don't come on when they should, or come on when they shouldn't
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying Gen5W Basic Seat Comfort. The details below let us see what your car is doing without guessing.
+
+        **Don't post your VIN, phone number or account details.** Screenshots may show them, so check them first.
+  - type: input
+    id: car
+    attributes:
+      label: Car
+      description: Make, model, year, trim and region, and whether it has heated and ventilated seats and a heated steering wheel
+      placeholder: 2025 Hyundai Ioniq 6 Limited, US (heated and ventilated front seats, heated wheel)
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Head unit software
+      description: The head unit's software version
+      placeholder: CEEV.USA.0000.V015.012.260507
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: NEMESIS version, and Gen5W Basic Seat Comfort version
+      placeholder: NEMESIS 1.17.3, Gen5W Basic Seat Comfort 1.1.0
+    validations:
+      required: true
+  - type: input
+    id: settings
+    attributes:
+      label: Your settings
+      description: Heat on or off and its temperature, Cooling on or off and its temperature, Passenger seat too
+      placeholder: Heat on at 45°F, Cooling on at 85°F, passenger off
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The outside temperature the dashboard showed, what you expected, and what the seats and wheel did. Did Test heat and Test cooling work?
+      placeholder: |
+        Dashboard 62°F, heat set to 55°F: the seat heat came on anyway
+        Test heat and Test cooling both work
+    validations:
+      required: true
+  - type: input
+    id: status
+    attributes:
+      label: Status line
+      description: The line at the bottom of the Basic Seat Comfort screen, right after it happened
+      placeholder: "12-06 18:22:11 Start: 62°F (dash), nothing to do (heat at or below 55°F, cooling at or above 85°F)"
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Basic Seat Comfort log
+      description: "NEMESIS Manager > Logs, deflight.comfort (comfort.log). Attach it here."
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Did it work before (which version)? Does it happen every time, or only sometimes?

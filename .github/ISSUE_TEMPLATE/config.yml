@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Read the README first
+    url: https://github.com/DeFlight/gen5w-basic-seats-comfort#readme
+    about: How Basic Seat Comfort works, what it can and can't do, and install steps
+  - name: NEMESIS problems
+    url: https://github.com/xwtk/hmg_nemesis/issues
+    about: Problems with NEMESIS itself (installing, NEMESIS Manager, other packages) go to NEMESIS
+  - name: Tip DeFlight (PayPal)
+    url: https://paypal.me/deflight
+    about: Gen5W Basic Seat Comfort is free; tips are optional

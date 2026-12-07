@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.deflight.comfort"
-    android:versionCode="6"
-    android:versionName="1.0.5">
+    android:versionCode="7"
+    android:versionName="1.1.0">
     <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="19" />
     <!-- this head unit's activity manager checks GET_TASKS even in Activity.finish() -->
     <uses-permission android:name="android.permission.GET_TASKS" />
     <application android:label="@string/app_name" android:icon="@drawable/ic_launcher" android:allowBackup="false">
         <activity android:name=".Settings" android:exported="true"
-            android:theme="@android:style/Theme.Holo.NoActionBar" android:screenOrientation="landscape">
+            android:theme="@android:style/Theme.Holo.NoActionBar" android:screenOrientation="landscape"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
             </intent-filter>

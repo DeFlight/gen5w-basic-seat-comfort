@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <!-- seat: backrest, cushion -->
+  <path d="M30 34 C30 26 36 22 42 24 L50 27 C55 29 57 33 56 38 L50 76 L78 76 C86 76 90 81 90 88 C90 95 85 100 78 100 L42 100 C34 100 29 95 30 87 Z" fill="black"/>
+  <!-- headrest -->
+  <rect x="26" y="8" width="24" height="12" rx="6" fill="black" transform="rotate(12 38 14)"/>
+  <!-- heat / air waves -->
+  <path d="M68 16 C62 22 74 28 68 34 C62 40 74 46 68 52" fill="none" stroke="black" stroke-width="6" stroke-linecap="round"/>
+  <path d="M84 16 C78 22 90 28 84 34 C78 40 90 46 84 52" fill="none" stroke="black" stroke-width="6" stroke-linecap="round"/>
+  <path d="M100 16 C94 22 106 28 100 34 C94 40 106 46 100 52" fill="none" stroke="black" stroke-width="6" stroke-linecap="round"/>
+</svg>
