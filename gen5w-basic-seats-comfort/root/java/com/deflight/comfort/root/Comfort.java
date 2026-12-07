@@ -54,7 +54,7 @@ import java.util.regex.Pattern;
  * medium, high; anything else is high); "wheel_on"; "heat_passenger" and "vent_passenger" (1.1.0's
  * "passenger" when they aren't set). What happened at each start goes to the log.
  *
- * For the app's screen, while the car is on: the outside temperature (°F, every TEMP_MS) and what
+ * For the app's screen, whenever the head unit is up (the car doesn't have to be on): the outside temperature (°F, every TEMP_MS) and what
  * the seats and wheel are doing now (every STATE_MS), as "driver,passenger,wheel" (seat: the
  * climate step, 2 off, 3-5 ventilation, 6-8 heat; wheel: 1 on, 0 off; empty: unknown). Files
  * outside.txt and now.txt (HMG-API: the "outside_f" and "now" values), written when they change.
@@ -420,10 +420,10 @@ public final class Comfort {
 
     static String shownTemp = null;
 
-    /** the current outside temperature (°F) for the app's screen; empty with the car off or no reading. Written only when it changes */
+    /** the current outside temperature (°F) for the app's screen, car on or not; empty with no reading. Written only when it changes */
     static void publishTemp(Boolean ign, long since) {
         String v = "";
-        if (!Boolean.FALSE.equals(ign)) {
+        {
             Integer f = null;
             if (HMGAPI) {
                 String t = vehicle("outside_temp_f");
@@ -445,7 +445,7 @@ public final class Comfort {
     /** what the seats and wheel are doing now, for the app's "Current": "driver,passenger,wheel". Written only when it changes */
     static void publishState(Boolean ign) {
         String v = "";
-        if (!Boolean.FALSE.equals(ign)) {
+        {   // car on or not: whatever the car answers
             String drv, ast, whl;
             if (HMGAPI) {
                 drv = vehicle("seat_state.driver");
