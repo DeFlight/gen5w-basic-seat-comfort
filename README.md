@@ -27,6 +27,14 @@ That's all it does: two temperatures and a level for each. By DeFlight, LLC.
 
 ## The settings screen
 
+![Basic Seat Comfort's screen at night](docs/img/screen-night.png)
+
+<details><summary>In the day colours</summary>
+
+![Basic Seat Comfort's screen in the day](docs/img/screen-day.png)
+
+</details>
+
 Open the **Basic Seat Comfort** tile in the car's app menu (NEMESIS only: **Launch** on Gen5W Basic Seat Comfort in NEMESIS Manager, or its card on the ccNC home screen if you use ccNC). It follows the car's day and night colours. Every change saves at once.
 
 - **Current** (top right): what the driver's seat, the passenger's seat and the steering wheel heat are doing now, for example `Heat High`, `Vent Low` or `Off`. `--` when the car is off or hasn't said yet. NEMESIS only, the steering wheel always shows `--`: the car doesn't let it be read there.
