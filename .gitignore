@@ -1,3 +1,8 @@
 out/
-*.p12
+*.zip
 *.key
+*.key.pub
+*.p12
+*.jks
+*.keystore
+*.pem

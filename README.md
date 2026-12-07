@@ -124,11 +124,11 @@ The two versions share the app and the service; the service picks its way by whe
 - **Seats and wheel:** the car's own calls, as its climate screen uses them: `IUSMService.setFrontSeatHeatDrvStep` / `setFrontSeatHeatAstStep` (2 off, 3–5 ventilation, 6–8 heat; High is 5 and 8) and `IVRService.set_StrgWhlHeated_Cmd_AVN`. Call numbers come from the car's own interfaces.
 - **Settings, tests and the status line:** files in the app's own folder.
 
-Files: `root/java/.../Comfort.java` (the service), `app/` (the screen; `Route.java` says which version it's built for), `common/.../Daemon.java` (HMG-API's daemon, HMG-API version only), `mod.json`, `settings.json` and `svc/` (the HMG-API mod), `pkg/` (the NEMESIS package).
+Files, in `gen5w-basic-seats-comfort/`: `root/java/.../Comfort.java` (the service), `app/` (the screen; `Route.java` says which version it's built for), `common/.../Daemon.java` (HMG-API's daemon, HMG-API version only), `mod.json`, `settings.json` and `svc/` (the HMG-API mod), `pkg/` (the NEMESIS package).
 
 ## Building
 
-`build.sh` makes both versions' zips and `SHA256SUMS` in `out/`. It needs JDK 17, Android build-tools, an API 19 `android.jar`, the app's signing keystore and, for the HMG-API mod, HMG-API's mod SDK and an author key; the variables are listed at the top of the script. Keys never go in this repository.
+`gen5w-basic-seats-comfort/build.sh` makes both versions' zips and `SHA256SUMS` in `out/`. It needs JDK 17, Android build-tools, an API 19 `android.jar`, the app's signing keystore and, for the HMG-API mod, HMG-API's mod SDK and an author key; the variables are listed at the top of the script. Keys never go in this repository.
 
 ## Support
 
