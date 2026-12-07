@@ -4,11 +4,11 @@ Warm or cool front seats the moment you start the car, on Hyundai, Kia and Genes
 
 Each time the car starts, it reads the outside temperature on the dashboard and:
 
-- **at or below your heat temperature:** front seat heat on **High**, and the steering wheel heat on;
-- **at or above your cooling temperature:** front seat ventilation on **High**;
+- **at or below your heat temperature:** front seat heat on at the level you pick (**Low**, **Medium** or **High**), and the steering wheel heat on if you want it;
+- **at or above your cooling temperature:** front seat ventilation on at the level you pick;
 - **in between:** nothing.
 
-That's all it does: two temperatures, no levels to set. By DeFlight, LLC.
+That's all it does: two temperatures and a level for each. By DeFlight, LLC.
 
 [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-0070BA?logo=paypal&logoColor=white)](https://paypal.me/deflight) [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/DeFlight)
 
@@ -29,10 +29,12 @@ That's all it does: two temperatures, no levels to set. By DeFlight, LLC.
 
 Open the **Basic Seat Comfort** tile in the car's app menu (NEMESIS only: **Launch** on Gen5W Basic Seat Comfort in NEMESIS Manager, or its card on the ccNC home screen if you use ccNC). It follows the car's day and night colours. Every change saves at once.
 
-- **Heat: Off | On** and its temperature (**−** / **+**, default 45 °F): seat heat High and steering wheel heat on at or below it.
-- **Cooling: Off | On** and its temperature (default 85 °F): seat ventilation High at or above it.
+- **Outside now** (top right): the outside temperature the car shows, while the car is on. `--` when the car is off or has no reading yet.
+- **Heat: Off | On** and its temperature (**−** / **+**, default 45 °F): seat heat on at or below it, at the **Seat heat level** you pick (**Low | Medium | High**, default High).
+- **Steering wheel heat too** (on the Heat card, default on): turn it off to heat the seat only.
+- **Cooling: Off | On** and its temperature (default 85 °F): seat ventilation on at or above it, at the **Seat ventilation level** you pick (default High).
 - **Passenger seat too** (default off): the passenger seat gets the same as the driver's.
-- **Test heat**, **Test cooling**, **All off:** try it right now, without waiting for a start.
+- **Test heat**, **Test cooling**, **All off:** try it right now, without waiting for a start. The tests use the levels and the steering wheel choice you've set.
 - **The status line** at the bottom: what happened at the last start or test, with the time and the temperature it used, for example `Start: 62°F (dash), nothing to do (heat at or below 55°F, cooling at or above 85°F)`.
 
 ## When it turns things on
@@ -43,7 +45,8 @@ Open the **Basic Seat Comfort** tile in the car's app menu (NEMESIS only: **Laun
 
 ## Good to know
 
-- **High only.** Heat goes to the highest level, ventilation to the highest level. Change it on the car as usual if that's too much.
+- **Levels.** Heat and ventilation each go to the level you pick, High by default, so an update from 1.1.0 behaves the same until you change it. Change it on the car as usual if you want something different for the drive.
+- **Seats with two levels.** If a seat has only Low and High, **Medium** isn't available there. With HMG-API it's refused and the seat gets High instead. NEMESIS only, it sends the Medium step as is; if your seat ignores it, pick Low or High.
 - **Fahrenheit.** The temperatures are set in °F. A car showing °C works too; it's converted.
 - **Seats your car doesn't have** (no ventilation, no heated wheel) just don't respond.
 - **Settings stay** when you update.
@@ -115,14 +118,14 @@ The two versions share the app and the service; the service picks its way by whe
 **With HMG-API:** everything goes through HMG-API, as its mod rules ask: no root and no calls of its own to the car.
 - **Start:** HMG-API's `hv.ready` reading turning on, checked every 2 s.
 - **Temperature:** HMG-API's `outside_temp_f` (climate control's; HMG-API already skips its "no reading yet" value).
-- **Seats and wheel:** `hmgapid vehicle-do seat_heat <seat> high`, `seat_vent <seat> high`, `wheel_heat on` (all listed in `mod.json`, with the owner's consent).
-- **Settings, tests and the status line:** HMG-API's saved values for the mod (`settings.json`, all private: the screen is the app).
+- **Seats and wheel:** `hmgapid vehicle-do seat_heat <seat> low|medium|high`, `seat_vent <seat> low|medium|high`, `wheel_heat on` (all listed in `mod.json`, with the owner's consent).
+- **Settings, tests, the status line and the outside temperature shown on the screen:** HMG-API's saved values for the mod (`settings.json`, all private: the screen is the app).
 
 **NEMESIS only:** a root service (NEMESIS `[service.0]`).
 - **Start:** the car's ignition every 2 s (`IBCMService.getIGNStatus`). If it can't be read: the head unit starting or waking from sleep.
 - **Temperature:** from the car's log since that start: the dashboard's `setOutsideTempUIAdvanced` line first; after 60 s the connected-services `"outTemperature"` value (°C), ignoring −40, which it reports before it has a reading.
-- **Seats and wheel:** the car's own calls, as its climate screen uses them: `IUSMService.setFrontSeatHeatDrvStep` / `setFrontSeatHeatAstStep` (2 off, 3–5 ventilation, 6–8 heat; High is 5 and 8) and `IVRService.set_StrgWhlHeated_Cmd_AVN`. Call numbers come from the car's own interfaces.
-- **Settings, tests and the status line:** files in the app's own folder.
+- **Seats and wheel:** the car's own calls, as its climate screen uses them: `IUSMService.setFrontSeatHeatDrvStep` / `setFrontSeatHeatAstStep` (2 off, 3–5 ventilation low–high, 6–8 heat low–high; High is 5 and 8) and `IVRService.set_StrgWhlHeated_Cmd_AVN`. Call numbers come from the car's own interfaces.
+- **Settings, tests, the status line and the outside temperature shown on the screen (`outside.txt`, refreshed every 15 s while the car is on):** files in the app's own folder.
 
 Files, in `gen5w-basic-seats-comfort/`: `root/java/.../Comfort.java` (the service), `app/` (the screen; `Route.java` says which version it's built for), `common/.../Daemon.java` (HMG-API's daemon, HMG-API version only), `mod.json`, `settings.json` and `svc/` (the HMG-API mod), `pkg/` (the NEMESIS package).
 
