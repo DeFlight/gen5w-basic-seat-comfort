@@ -61,11 +61,13 @@ import java.util.regex.Pattern;
  * NEMESIS only, the seats are body control's getDrvSeatHeatState / getAstSeatHeatState; the wheel
  * has no getter, so the service listens to body control (registerBCMListener) for its heating
  * status push (onRemoteTeleHeatingStatusChanged: wheel, defogger); unknown until the car sends one.
+ * The screen's outside temperature, NEMESIS only, is climate control's (registerDATCListener,
+ * onDatcStatus, sent on registration), the car's log only when there's none; the last value stays.
  */
 public final class Comfort {
     private Comfort() {}
 
-    static final String VERSION = "1.2.1";
+    static final String VERSION = "1.2.2";
     static final File APP = new File("/data/data/com.deflight.comfort/files");
     static final int SEAT_OFF = 2;
     static final long WAKE_GAP_MS = 60000, TEMP_WAIT_MS = 180000, DASH_WAIT_MS = 60000, TEMP_MS = 15000, STATE_MS = 4000;
@@ -430,10 +432,17 @@ public final class Comfort {
                 String t = vehicle("outside_temp_f");
                 try { if (t != null) f = Math.round(Float.parseFloat(t)); } catch (NumberFormatException e) { /* none yet */ }
             } else {
-                Integer[] r = outsideF(since, true);
-                f = r[0] != null ? r[0] : r[1];
+                // climate control's own reading (sent when we register, and on change) first;
+                // the car's log only when it hasn't sent one
+                listenDatc();
+                if (datcF != Integer.MIN_VALUE) f = datcF;
+                else {
+                    Integer[] r = outsideF(since, true);
+                    f = r[0] != null ? r[0] : r[1];
+                }
             }
             if (f != null) v = String.valueOf(f);
+            else if (shownTemp != null) v = shownTemp;   // no new reading: keep the last one
         }
         if (v.equals(shownTemp)) return;
         shownTemp = v;
@@ -468,58 +477,96 @@ public final class Comfort {
         writeApp("now.txt", v);
     }
 
-    // ---- NEMESIS only: the steering wheel heat, which body control only pushes ----
+    // ---- NEMESIS only: values the car only pushes to listeners ----
 
     /** the wheel heat from body control's last heating status push (0 off); MIN_VALUE: not heard yet */
     static volatile int wheelPush = Integer.MIN_VALUE;
-    static IBinder bcmBinder;
-    static android.os.Binder bcmListener;
-    static String bcmFailure;
+    /** the outside temperature (°F) from climate control's last status push; MIN_VALUE: none yet */
+    static volatile int datcF = Integer.MIN_VALUE;
+
+    /** one registration with a car service: the service's binder and our listener */
+    static final class Push {
+        IBinder svc;
+        android.os.Binder listener;
+        String failure;
+    }
+
+    interface Got { void got(Parcel data) throws Exception; }
+
+    static final Push bcmPush = new Push(), datcPush = new Push();
+
+    /** body control's heating status (onRemoteTeleHeatingStatusChanged: wheel, defogger) */
+    static void listenBcm() {
+        listen(bcmPush, serviceName("BCM_SERVICE", "com.hkmc.micom.bcm"), "com.hkmc.bcm", "BCM",
+                "onRemoteTeleHeatingStatusChanged", new Got() {
+            @Override public void got(Parcel d) {
+                int w = d.readInt();
+                if (wheelPush != w) log("steering wheel heat: " + w);
+                wheelPush = w;
+            }
+        });
+    }
+
+    /** climate control's status (onDatcStatus: a DatcStatus, sent on registration and on change) */
+    static void listenDatc() {
+        listen(datcPush, serviceName("DATC_SERVICE", "com.hkmc.micom.datc"), "com.hkmc.datc", "DATC",
+                "onDatcStatus", new Got() {
+            @Override public void got(Parcel d) throws Exception {
+                if (d.readInt() == 0) return;   // no status
+                Class<?> c = Class.forName("com.hkmc.datc.DatcStatus");
+                Object st = ((android.os.Parcelable.Creator<?>) c.getField("CREATOR").get(null)).createFromParcel(d);
+                float f = (Float) c.getMethod("getAmbientTempF").invoke(st);
+                if (Math.abs(f + 40f) <= 0.05f) return;   // -40: climate control's "no reading yet"
+                int v = Math.round(f);
+                if (datcF != v) log("outside temperature (climate control): " + v + "F");
+                datcF = v;
+            }
+        });
+    }
 
     /**
-     * Registers with body control for its pushes (again when its service restarted). The listener
-     * is a plain binder handed over through the car's own IBCMListener proxy; it reads only the
-     * heating status and acknowledges every other callback.
+     * Registers a listener with a car service (again when its service restarted): a plain binder
+     * handed over through the car's own I<Name>Listener proxy, by register<Name>Listener(listener,
+     * binder). It reads only the one callback and acknowledges every other.
      */
-    static void listenBcm() {
+    static void listen(Push p, String service, String pkg, String name, String callback, final Got got) {
         try {
-            IBinder b = binder(serviceName("BCM_SERVICE", "com.hkmc.micom.bcm"));
+            IBinder b = binder(service);
             if (b == null) return;
-            if (bcmListener != null && b == bcmBinder && b.isBinderAlive()) return;
-            final String iface = "com.hkmc.bcm.IBCMListener";
-            java.lang.reflect.Field f = Class.forName(iface + "$Stub").getDeclaredField("TRANSACTION_onRemoteTeleHeatingStatusChanged");
+            if (p.listener != null && b == p.svc && b.isBinderAlive()) return;
+            final String iface = pkg + ".I" + name + "Listener";
+            java.lang.reflect.Field f = Class.forName(iface + "$Stub").getDeclaredField("TRANSACTION_" + callback);
             f.setAccessible(true);
-            final int heating = f.getInt(null);
+            final int code = f.getInt(null);
             android.os.Binder l = new android.os.Binder() {
                 { attachInterface(null, iface); }   // no local interface: asInterface wraps it in the car's proxy
-                @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
-                    if (code == INTERFACE_TRANSACTION) {
+                @Override protected boolean onTransact(int c, Parcel data, Parcel reply, int flags) {
+                    if (c == INTERFACE_TRANSACTION) {
                         if (reply != null) reply.writeString(iface);
                         return true;
                     }
-                    if (code == heating) {
+                    if (c == code) {
                         try {
                             data.enforceInterface(iface);
-                            int w = data.readInt();
-                            if (wheelPush != w) log("steering wheel heat: " + w);
-                            wheelPush = w;
-                        } catch (Throwable t) { log("heating status: " + t); }
+                            got.got(data);
+                        } catch (Throwable t) { log(iface + ": " + t); }
                     }
                     if (reply != null) acknowledge(data, reply);
                     return true;
                 }
             };
             Object proxy = Class.forName(iface + "$Stub").getMethod("asInterface", IBinder.class).invoke(null, l);
-            Object svc = Class.forName("com.hkmc.bcm.IBCMService$Stub").getMethod("asInterface", IBinder.class).invoke(null, b);
-            Class.forName("com.hkmc.bcm.IBCMService").getMethod("registerBCMListener", Class.forName(iface), IBinder.class).invoke(svc, proxy, l);
-            bcmBinder = b;
-            bcmListener = l;
-            bcmFailure = null;
-            log("listening to body control for the steering wheel heat");
+            String si = pkg + ".I" + name + "Service";
+            Object svc = Class.forName(si + "$Stub").getMethod("asInterface", IBinder.class).invoke(null, b);
+            Class.forName(si).getMethod("register" + name + "Listener", Class.forName(iface), IBinder.class).invoke(svc, proxy, l);
+            p.svc = b;
+            p.listener = l;
+            p.failure = null;
+            log("listening to " + si + " (" + callback + ")");
         } catch (Throwable t) {
             String m = t instanceof java.lang.reflect.InvocationTargetException ? String.valueOf(t.getCause()) : String.valueOf(t);
-            if (!m.equals(bcmFailure)) log("can't listen to body control: " + m);
-            bcmFailure = m;
+            if (!m.equals(p.failure)) log("can't listen to " + pkg + " " + name + ": " + m);
+            p.failure = m;
         }
     }
 

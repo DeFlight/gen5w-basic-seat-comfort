@@ -137,6 +137,7 @@ The two versions share the app and the service; the service picks its way by whe
 - **Start:** the car's ignition every 2 s (`IBCMService.getIGNStatus`). If it can't be read: the head unit starting or waking from sleep.
 - **Temperature:** from the car's log since that start: the dashboard's `setOutsideTempUIAdvanced` line first; after 60 s the connected-services `"outTemperature"` value (°C), ignoring −40, which it reports before it has a reading.
 - **Seats and wheel:** the car's own calls, as its climate screen uses them: `IUSMService.setFrontSeatHeatDrvStep` / `setFrontSeatHeatAstStep` (2 off, 3–5 ventilation low–high, 6–8 heat low–high; High is 5 and 8) and `IVRService.set_StrgWhlHeated_Cmd_AVN`. Call numbers come from the car's own interfaces.
+- **Outside now on the screen:** climate control's own reading (`IDATCService.registerDATCListener`, `onDatcStatus`, sent as soon as it's registered), the car's log only until then.
 - **Current:** body control's `IBCMService.getDrvSeatHeatState` / `getAstSeatHeatState` for the seats. The steering wheel heat has no getter: the service registers with body control (`registerBCMListener`) and reads its heating status push (`onRemoteTeleHeatingStatusChanged`).
 - **Settings, and the outside temperature and Current shown on the screen (`outside.txt` every 15 s, `now.txt` every 4 s, car on or not):** files in the app's own folder.
 
