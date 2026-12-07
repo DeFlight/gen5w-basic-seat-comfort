@@ -7,6 +7,7 @@ favicon=icon.png
 package-version=@VERSION@
 short-desc="Seat heat or ventilation at each start, by outside temperature."
 detailed-desc="Gen5W Basic Seat Comfort @VERSION@ (DeFlight, LLC). Each time the car starts: at or below your heat temperature, seat heat and steering wheel heat on; at or above your cooling temperature, seat ventilation. Pick Low, Medium or High. Set it up with Launch."
+postinstall=scripts/postinstall.sh
 os=any
 models=any
 

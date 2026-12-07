@@ -76,7 +76,7 @@ N=$B/nemesis-only/pkg && mkdir -p $N/app $N/bin $B/nemesis-only/usb/packages
 app $B/app-nemesis true $N/app/Comfort.apk
 cp $B/root/comfort.jar $N/bin/
 sed "s/@VERSION@/$V/g" pkg/NEMESIS.data.in > $N/NEMESIS.data
-cp -r pkg/svc $N/ && chmod 755 $N/svc/*.sh
+cp -r pkg/svc pkg/scripts $N/ && chmod 755 $N/svc/*.sh $N/scripts/*.sh
 cp icon/icon.png $N/icon.png   # favicon: the Store, My Packages and Package Manager
 (cd $N && find . -exec touch -d '2026-01-01 00:00:00' {} + && find . -type f | LC_ALL=C sort | sed 's|^\./||' | TZ=UTC zip -X -D -q ../../../$ID-v$V-nemesis-only-package.zip -@)
 cp out/$ID-v$V-nemesis-only-package.zip $B/nemesis-only/usb/packages/deflight.comfort.zip
