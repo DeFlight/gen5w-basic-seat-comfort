@@ -120,7 +120,7 @@ public final class Settings extends Activity {
         getWindow().setBackgroundDrawable(new ColorDrawable(BG_BOTTOM));
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(32), dp(14), dp(32), dp(14));
+        page.setPadding(dp(32), dp(8), dp(32), dp(8));
 
         // header: title and subtitle, Current, Outside now, °F | °C, close
         LinearLayout head = new LinearLayout(this);
@@ -132,7 +132,7 @@ public final class Settings extends Activity {
         head.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         LinearLayout cur = box();
-        cur.addView(text("Current", 13, TEXT_2, regular));
+        cur.addView(text("Current", 12, TEXT_2, regular));
         LinearLayout rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
         nowDriver = currentRow(rows, "Driver");
@@ -145,8 +145,8 @@ public final class Settings extends Activity {
 
         LinearLayout out = box();
         out.setGravity(Gravity.END);
-        out.addView(text("Outside now", 13, TEXT_2, regular));
-        outside = text("--", 28, ACCENT, bold);
+        out.addView(text("Outside now", 12, TEXT_2, regular));
+        outside = text("--", 26, ACCENT, bold);
         out.addView(outside);
         LinearLayout.LayoutParams outl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         outl.leftMargin = dp(12);
@@ -179,14 +179,14 @@ public final class Settings extends Activity {
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         pl.leftMargin = dp(20);
         checks.addView(checkbox("heat_passenger", "Passenger seat too", old), pl);
-        heat.addView(checks, topMargin(8));
+        heat.addView(checks, topMargin(2));
         cards.addView(heat, hl);
         LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         vl.leftMargin = dp(8);
         LinearLayout cool = card("Cooling", "Seat ventilation on, at or above", "vent_on", "vent_above", 85, COOL, "vent_level", "Seat ventilation level");
-        cool.addView(checkbox("vent_passenger", "Passenger seat too", old), topMargin(8));
+        cool.addView(checkbox("vent_passenger", "Passenger seat too", old), topMargin(2));
         cards.addView(cool, vl);
-        page.addView(cards, topMargin(16));
+        page.addView(cards, topMargin(10));
 
         // scrolls if the screen is short; the gradient is the scroll view's
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
@@ -207,7 +207,7 @@ public final class Settings extends Activity {
     LinearLayout box() {
         LinearLayout b = new LinearLayout(this);
         b.setOrientation(LinearLayout.VERTICAL);
-        b.setPadding(dp(16), dp(6), dp(16), dp(6));
+        b.setPadding(dp(16), dp(3), dp(16), dp(4));
         b.setBackgroundDrawable(round(CARD, CARD_EDGE, dp(14)));
         return b;
     }
@@ -215,9 +215,9 @@ public final class Settings extends Activity {
     /** one line of Current: its name, and the value (filled in by show()) */
     TextView currentRow(LinearLayout rows, String name) {
         LinearLayout r = new LinearLayout(this);
-        TextView n = text(name, 15, TEXT_2, regular);
+        TextView n = text(name, 14, TEXT_2, regular);
         r.addView(n, new LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT));
-        TextView v = text("--", 15, TEXT, regular);
+        TextView v = text("--", 14, TEXT, regular);
         r.addView(v);
         rows.addView(r);
         return v;
@@ -253,7 +253,7 @@ public final class Settings extends Activity {
                       final String levelKey, String levelTitle) {
         final LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(22), dp(16), dp(22), dp(14));
+        c.setPadding(dp(22), dp(10), dp(22), dp(8));
         c.setBackgroundDrawable(round(CARD, CARD_EDGE, dp(16)));
 
         LinearLayout top = new LinearLayout(this);
@@ -264,13 +264,13 @@ public final class Settings extends Activity {
         c.addView(top);
 
         TextView w = text(what, 15, TEXT_2, regular);
-        w.setPadding(0, dp(6), 0, 0);
+        w.setPadding(0, dp(2), 0, 0);
         c.addView(w);
 
         LinearLayout step = new LinearLayout(this);
         step.setGravity(Gravity.CENTER);
         final int[] t = { num(tempKey, def) };
-        final TextView temp = text(shown(t[0]), 40, on ? colour : TEXT_3, light);
+        final TextView temp = text(shown(t[0]), 36, on ? colour : TEXT_3, light);
         temp.setGravity(Gravity.CENTER);
         View.OnClickListener change = new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -288,14 +288,14 @@ public final class Settings extends Activity {
                 temp.setText(shown(t[0]));
             }
         };
-        step.addView(round("−", change), new LinearLayout.LayoutParams(dp(64), dp(64)));
+        step.addView(round("−", change), new LinearLayout.LayoutParams(dp(54), dp(54)));
         step.addView(temp, new LinearLayout.LayoutParams(dp(170), ViewGroup.LayoutParams.WRAP_CONTENT));
-        step.addView(round("+", change), new LinearLayout.LayoutParams(dp(64), dp(64)));
-        c.addView(step, topMargin(10));
+        step.addView(round("+", change), new LinearLayout.LayoutParams(dp(54), dp(54)));
+        c.addView(step, topMargin(4));
 
         // the level it goes to
         TextView lt = text(levelTitle, 14, TEXT_2, regular);
-        lt.setPadding(0, dp(10), 0, dp(6));
+        lt.setPadding(0, dp(6), 0, dp(4));
         c.addView(lt);
         LinearLayout lv = new LinearLayout(this);
         String cur = s.getProperty(levelKey, "high");
@@ -312,7 +312,7 @@ public final class Settings extends Activity {
                     build();
                 }
             });
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), 1);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(44), 1);
             if (k > 0) p.leftMargin = dp(8);
             lv.addView(lb, p);
         }
@@ -324,7 +324,7 @@ public final class Settings extends Activity {
         TextView b = text(sign, 28, TEXT, light);
         b.setGravity(Gravity.CENTER);
         b.setTag("−".equals(sign) ? "-" : "+");
-        b.setBackgroundDrawable(pressable(Color.TRANSPARENT, PRESS, CARD_EDGE, dp(32)));
+        b.setBackgroundDrawable(pressable(Color.TRANSPARENT, PRESS, CARD_EDGE, dp(27)));
         b.setOnClickListener(l);
         return b;
     }
@@ -334,7 +334,7 @@ public final class Settings extends Activity {
         final boolean on = "true".equals(s.getProperty(key, String.valueOf(def)));
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(dp(6), dp(6), dp(12), dp(6));
+        r.setPadding(dp(6), dp(4), dp(12), dp(4));
         r.setBackgroundDrawable(pressable(Color.TRANSPARENT, PRESS, 0, dp(12)));
         TextView box = text(on ? "✓" : "", 18, ON_ACCENT, bold);
         box.setGravity(Gravity.CENTER);
