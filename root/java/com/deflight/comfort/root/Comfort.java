@@ -35,10 +35,11 @@ import java.util.regex.Pattern;
  *   2 off, 3-5 ventilation low-high, 6-8 heat low-high), IVRService.set_StrgWhlHeated_Cmd_AVN
  *   (1 on, 0 off). Call numbers are read from this car's own interfaces (TRANSACTION_<name>).
  *
- * The outside temperature comes from the car's log, as Cold-start Heat reads it: the
- * telematics "outTemperature" value (Celsius), else the dashboard's
+ * The outside temperature comes from the car's log: the dashboard's
  * "setOutsideTempUIAdvanced::temp = X / tempunit = U" (U 1 Celsius, 2 Fahrenheit, other: not
- * ready). Only lines logged since this start count, so a reading from before the car slept
+ * ready), the number the car shows. Only if that hasn't shown up within DASH_WAIT_MS: the
+ * telematics "outTemperature" value (Celsius), which can differ from the dash (1.0.2 used it
+ * first and read 55°F or less with the dash at 62). Only lines logged since this start count, so a reading from before the car slept
  * isn't used.
  *
  * Settings: the app's /data/data/com.deflight.comfort/files/settings.properties. The app asks
@@ -47,10 +48,10 @@ import java.util.regex.Pattern;
 public final class Comfort {
     private Comfort() {}
 
-    static final String VERSION = "1.0.2";
+    static final String VERSION = "1.0.3";
     static final File APP = new File("/data/data/com.deflight.comfort/files");
     static final int SEAT_OFF = 2, VENT_HIGH = 5, HEAT_HIGH = 8;
-    static final long WAKE_GAP_MS = 60000, TEMP_WAIT_MS = 180000;
+    static final long WAKE_GAP_MS = 60000, TEMP_WAIT_MS = 180000, DASH_WAIT_MS = 60000;
     static final SimpleDateFormat TIME = new SimpleDateFormat("MM-dd HH:mm:ss");
 
     static final Pattern OUT_TEMP = Pattern.compile("\"outTemperature\":(-?\\d+)");
@@ -134,10 +135,15 @@ public final class Comfort {
             status("Start: heat and cooling both off, nothing to do");
             return;
         }
+        // the dashboard's number (what the car shows) first; the telematics one only when the
+        // dashboard's hasn't shown up within DASH_WAIT_MS
         Integer f = null;
-        long end = SystemClock.elapsedRealtime() + TEMP_WAIT_MS;
+        String from = null;
+        long t0 = SystemClock.elapsedRealtime(), end = t0 + TEMP_WAIT_MS;
         while (f == null && SystemClock.elapsedRealtime() < end) {
-            f = outsideF(since);
+            Integer[] r = outsideF(since);
+            if (r[0] != null) { f = r[0]; from = "dash"; }
+            else if (r[1] != null && SystemClock.elapsedRealtime() - t0 >= DASH_WAIT_MS) { f = r[1]; from = "telematics"; }
             if (f == null) {
                 request();   // tests still work while waiting
                 Thread.sleep(3000);
@@ -149,12 +155,12 @@ public final class Comfort {
         }
         if (heat && f <= below) {
             heat(passenger);
-            status("Start: " + f + "°F, at or below " + below + "°F: seat heat High and steering wheel heat on");
+            status("Start: " + f + "°F (" + from + "), at or below " + below + "°F: seat heat High and steering wheel heat on");
         } else if (cool && f >= above) {
             vent(passenger);
-            status("Start: " + f + "°F, at or above " + above + "°F: seat ventilation High");
+            status("Start: " + f + "°F (" + from + "), at or above " + above + "°F: seat ventilation High");
         } else {
-            status("Start: " + f + "°F, nothing to do (heat at or below " + below + "°F, cooling at or above " + above + "°F)");
+            status("Start: " + f + "°F (" + from + "), nothing to do (heat at or below " + below + "°F, cooling at or above " + above + "°F)");
         }
     }
 
@@ -256,8 +262,8 @@ public final class Comfort {
 
     // ---- the outside temperature ----
 
-    /** °F from the newest reading logged since 'since' (wall clock), or null */
-    static Integer outsideF(long since) {
+    /** °F from the newest readings logged since 'since' (wall clock): {dashboard, telematics}, each null if none */
+    static Integer[] outsideF(long since) {
         Integer telematics = null, ui = null;
         try {
             Process p = new ProcessBuilder("logcat", "-d", "-v", "time").redirectErrorStream(true).start();
@@ -282,9 +288,8 @@ public final class Comfort {
         } catch (Exception e) {
             log("log read: " + e);
         }
-        if (telematics != null) { log("outside " + telematics + "F (telematics)"); return telematics; }
-        if (ui != null) { log("outside " + ui + "F (dashboard)"); return ui; }
-        return null;
+        if (ui != null || telematics != null) log("outside: dashboard " + ui + "F, telematics " + telematics + "F");
+        return new Integer[] {ui, telematics};
     }
 
     /** a logcat -v time line's time (this year), or 0 */
