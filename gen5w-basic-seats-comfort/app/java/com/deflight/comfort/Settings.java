@@ -97,6 +97,11 @@ public final class Settings extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (Route.NEMESIS_ONLY && new File(getFilesDir(), "settings.properties").isFile()) {   // the service may have put them back
+            s.clear();
+            load();
+            build();
+        }
         ui.post(poll);
     }
 
@@ -413,7 +418,8 @@ public final class Settings extends Activity {
             FileInputStream in = new FileInputStream(new File(getFilesDir(), "settings.properties"));
             try { s.load(in); } finally { in.close(); }
         } catch (Exception e) { /* the defaults */ }
-        if (!new File(getFilesDir(), "settings.properties").isFile()) save();   // the service sees the defaults too
+        // no settings file: show the defaults but don't write them, so the service can put back the
+        // settings an update wiped (it keeps a copy); the first change saves
     }
 
     int num(String k, int d) {

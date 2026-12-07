@@ -121,7 +121,7 @@ No HMG-API needed. If the HMG-API version is installed, remove it first.
 
 To remove it, uninstall Gen5W Basic Seat Comfort in NEMESIS Manager.
 
-Updates install the same way, restart included, and keep your settings.
+Updates install the same way, restart included. NEMESIS clears the app's own data when it updates a package, so from 1.2.4 the service keeps a copy of your settings in `/data/local/deflight-comfort/` and puts it back after the restart. The update to 1.2.4 itself still starts from the defaults, once.
 
 ## How it works
 

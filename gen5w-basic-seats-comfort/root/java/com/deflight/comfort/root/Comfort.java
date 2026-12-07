@@ -67,7 +67,7 @@ import java.util.regex.Pattern;
 public final class Comfort {
     private Comfort() {}
 
-    static final String VERSION = "1.2.3";
+    static final String VERSION = "1.2.4";
     static final File APP = new File("/data/data/com.deflight.comfort/files");
     static final int SEAT_OFF = 2;
     static final long WAKE_GAP_MS = 60000, TEMP_WAIT_MS = 180000, DASH_WAIT_MS = 60000, TEMP_MS = 15000, STATE_MS = 4000;
@@ -101,6 +101,7 @@ public final class Comfort {
         long gap = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis();
         long tempAt = 0, stateAt = 0;
         while (true) {
+            keepSettings();   // first, so a start after an update uses the settings put back
             if (start) {
                 start = false;
                 onStart(since);
@@ -606,6 +607,74 @@ public final class Comfort {
     }
 
     // ---- settings, status, log ----
+
+    /**
+     * NEMESIS only: a copy of the app's settings that an update doesn't wipe. NEMESIS updates a package
+     * by uninstalling the old app (pm uninstall clears its data folder) and installing the new one, so
+     * the service keeps settings.properties here and puts it back when the app's copy is gone.
+     */
+    static final File KEEP = new File("/data/local/deflight-comfort/settings.properties");
+
+    static void keepSettings() {
+        if (HMGAPI) return;
+        try {
+            File live = new File(APP, "settings.properties");
+            if (live.isFile()) {
+                byte[] b = readAll(live);
+                if (b.length > 0 && !java.util.Arrays.equals(b, KEEP.isFile() ? readAll(KEEP) : null)) {
+                    KEEP.getParentFile().mkdirs();
+                    File tmp = new File(KEEP.getPath() + ".tmp");
+                    FileOutputStream out = new FileOutputStream(tmp);
+                    try { out.write(b); } finally { out.close(); }
+                    tmp.renameTo(KEEP);
+                }
+                return;
+            }
+            File data = APP.getParentFile();   // /data/data/com.deflight.comfort: there once the app is installed
+            if (!KEEP.isFile() || !data.isDirectory()) return;
+            int uid = owner(data);
+            if (uid < 0) return;
+            if (!APP.isDirectory()) {
+                APP.mkdirs();
+                chown(APP, uid);
+                APP.setExecutable(true, false);
+            }
+            File tmp = new File(APP, "settings.tmp");
+            FileOutputStream out = new FileOutputStream(tmp);
+            try { out.write(readAll(KEEP)); } finally { out.close(); }
+            chown(tmp, uid);
+            tmp.renameTo(live);
+            log("settings put back after an update");
+        } catch (Throwable t) {
+            log("keeping the settings: " + t);
+        }
+    }
+
+    static byte[] readAll(File f) throws IOException {
+        FileInputStream in = new FileInputStream(f);
+        try {
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[4096];
+            for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
+            return o.toByteArray();
+        } finally { in.close(); }
+    }
+
+    /** a file's owner uid (libcore on KitKat), or -1 */
+    static int owner(File f) {
+        try {
+            Object os = Class.forName("libcore.io.Libcore").getField("os").get(null);
+            Object st = os.getClass().getMethod("stat", String.class).invoke(os, f.getPath());
+            return st.getClass().getField("st_uid").getInt(st);
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    static void chown(File f, int uid) throws Exception {
+        Object os = Class.forName("libcore.io.Libcore").getField("os").get(null);
+        os.getClass().getMethod("chown", String.class, int.class, int.class).invoke(os, f.getPath(), uid, uid);
+    }
 
     static Properties settings() {
         Properties p = new Properties();
