@@ -29,13 +29,16 @@ That's all it does: two temperatures and a level for each. By DeFlight, LLC.
 
 Open the **Basic Seat Comfort** tile in the car's app menu (NEMESIS only: **Launch** on Gen5W Basic Seat Comfort in NEMESIS Manager, or its card on the ccNC home screen if you use ccNC). It follows the car's day and night colours. Every change saves at once.
 
+- **Current** (top right): what the driver's seat, the passenger's seat and the steering wheel heat are doing now, for example `Heat High`, `Vent Low` or `Off`. `--` when the car is off or hasn't said yet. NEMESIS only, the steering wheel always shows `--`: the car doesn't let it be read there.
 - **Outside now** (top right): the outside temperature the car shows, while the car is on. `--` when the car is off or has no reading yet.
+- **°F | °C** (top right): how every temperature on the screen is shown and set. Default °F.
 - **Heat: Off | On** and its temperature (**−** / **+**, default 45 °F): seat heat on at or below it, at the **Seat heat level** you pick (**Low | Medium | High**, default High).
-- **Steering wheel heat too** (on the Heat card, default on): turn it off to heat the seat only.
+  - **Steering wheel heat too** (default on): turn it off to heat the seat only.
+  - **Passenger seat too** (default off): the passenger seat gets the same heat as the driver's.
 - **Cooling: Off | On** and its temperature (default 85 °F): seat ventilation on at or above it, at the **Seat ventilation level** you pick (default High).
-- **Passenger seat too** (default off): the passenger seat gets the same as the driver's.
-- **Test heat**, **Test cooling**, **All off:** try it right now, without waiting for a start. The tests use the levels and the steering wheel choice you've set.
-- **The status line** at the bottom: what happened at the last start or test, with the time and the temperature it used, for example `Start: 62°F (dash), nothing to do (heat at or below 55°F, cooling at or above 85°F)`.
+  - **Passenger seat too** (default off): the passenger seat gets the same ventilation as the driver's.
+
+Updating from 1.1.0, both **Passenger seat too** boxes start the way your one passenger setting was.
 
 ## When it turns things on
 
@@ -47,7 +50,7 @@ Open the **Basic Seat Comfort** tile in the car's app menu (NEMESIS only: **Laun
 
 - **Levels.** Heat and ventilation each go to the level you pick, High by default, so an update from 1.1.0 behaves the same until you change it. Change it on the car as usual if you want something different for the drive.
 - **Seats with two levels.** If a seat has only Low and High, **Medium** isn't available there. With HMG-API it's refused and the seat gets High instead. NEMESIS only, it sends the Medium step as is; if your seat ignores it, pick Low or High.
-- **Fahrenheit.** The temperatures are set in °F. A car showing °C works too; it's converted.
+- **°F or °C.** Pick either on the screen; the car's own unit doesn't matter, it's converted.
 - **Seats your car doesn't have** (no ventilation, no heated wheel) just don't respond.
 - **Settings stay** when you update.
 
@@ -58,7 +61,7 @@ Open the **Basic Seat Comfort** tile in the car's app menu (NEMESIS only: **Laun
 **With HMG-API:**
 
 - **[HMG-API](https://github.com/Open-HMG/HMG-API)** installed ([Installing HMG-API](https://github.com/Open-HMG/HMG-API/wiki/Installing-HMG-API)), with its vehicle readings and the `seat_heat`, `seat_vent` and `wheel_heat` commands. After a car firmware update, HMG-API has to be installed again.
-- **Allow the seat commands** when HMG-API asks (or in the HMG-API app's vehicle settings). Until you do, the status line shows HMG-API's "refused" and nothing changes on the car.
+- **Allow the seat commands** when HMG-API asks (or in the HMG-API app's vehicle settings). Until you do, nothing changes on the car and the service's log shows HMG-API's "refused".
 
 **NEMESIS only:**
 
@@ -75,7 +78,7 @@ Open the **Basic Seat Comfort** tile in the car's app menu (NEMESIS only: **Laun
 
 **Should work on** other Gen5W cars with heated or ventilated front seats, but that's unconfirmed.
 
-Tried it on another car, or something doesn't work? Please [report a bug](../../issues/new?template=bug-report.yml) or [say it works on your car](../../issues/new?template=works-on-my-car.yml). For a bug, the form asks for your settings, the status line and the Basic Seat Comfort log: the service's log in the HMG-API app, or `comfort.log` from NEMESIS Manager's Logs with the NEMESIS-only version.
+Tried it on another car, or something doesn't work? Please [report a bug](../../issues/new?template=bug-report.yml) or [say it works on your car](../../issues/new?template=works-on-my-car.yml). For a bug, the form asks for your settings and the Basic Seat Comfort log: the service's log in the HMG-API app, or `comfort.log` from NEMESIS Manager's Logs with the NEMESIS-only version.
 
 ## Install
 
@@ -95,7 +98,7 @@ Install [HMG-API](https://github.com/Open-HMG/HMG-API/wiki/Installing-HMG-API) f
 1. Unzip `gen5w-basic-seats-comfort-v<version>-hmgapi-usb.zip` onto the top level of a FAT32 or exFAT USB drive, so the drive has `HMGAPI/updates/gen5w-basic-seats-comfort-v<version>.zip`.
 2. Plug the drive into the car and install the mod from the updates page in the HMG-API app.
 3. Tap **Apply changes**, and **restart the head unit** so the **Basic Seat Comfort** tile shows up.
-4. Open it, set your temperatures, and try **Test heat** and **Test cooling**. Allow the seat commands when HMG-API asks.
+4. Open it and set your temperatures and levels. Allow the seat commands when HMG-API asks.
 
 To remove it, use **Remove** on Gen5W Basic Seat Comfort in the HMG-API app.
 
@@ -105,7 +108,7 @@ No HMG-API needed. If the HMG-API version is installed, remove it first.
 
 1. Unzip `gen5w-basic-seats-comfort-v<version>-nemesis-only-usb.zip` onto the top level of a FAT32 or exFAT USB drive, so the drive has `NEMESIS.data` and the `packages` folder at its top level. Keep only one NEMESIS package on the drive.
 2. Once Android is up, plug the drive into the car and confirm the install of "Gen5W Basic Seat Comfort".
-3. Open Basic Seat Comfort with **Launch** in NEMESIS Manager, set your temperatures, and try **Test heat** and **Test cooling**.
+3. Open Basic Seat Comfort with **Launch** in NEMESIS Manager and set your temperatures and levels.
 
 To remove it, uninstall Gen5W Basic Seat Comfort in NEMESIS Manager.
 
@@ -118,14 +121,16 @@ The two versions share the app and the service; the service picks its way by whe
 **With HMG-API:** everything goes through HMG-API, as its mod rules ask: no root and no calls of its own to the car.
 - **Start:** HMG-API's `hv.ready` reading turning on, checked every 2 s.
 - **Temperature:** HMG-API's `outside_temp_f` (climate control's; HMG-API already skips its "no reading yet" value).
+- **Current:** HMG-API's `seat_state.driver`, `seat_state.passenger` and `wheel_heat` readings.
 - **Seats and wheel:** `hmgapid vehicle-do seat_heat <seat> low|medium|high`, `seat_vent <seat> low|medium|high`, `wheel_heat on` (all listed in `mod.json`, with the owner's consent).
-- **Settings, tests, the status line and the outside temperature shown on the screen:** HMG-API's saved values for the mod (`settings.json`, all private: the screen is the app).
+- **Settings, and the outside temperature and Current shown on the screen:** HMG-API's saved values for the mod (`settings.json`, all private: the screen is the app).
 
 **NEMESIS only:** a root service (NEMESIS `[service.0]`).
 - **Start:** the car's ignition every 2 s (`IBCMService.getIGNStatus`). If it can't be read: the head unit starting or waking from sleep.
 - **Temperature:** from the car's log since that start: the dashboard's `setOutsideTempUIAdvanced` line first; after 60 s the connected-services `"outTemperature"` value (°C), ignoring −40, which it reports before it has a reading.
 - **Seats and wheel:** the car's own calls, as its climate screen uses them: `IUSMService.setFrontSeatHeatDrvStep` / `setFrontSeatHeatAstStep` (2 off, 3–5 ventilation low–high, 6–8 heat low–high; High is 5 and 8) and `IVRService.set_StrgWhlHeated_Cmd_AVN`. Call numbers come from the car's own interfaces.
-- **Settings, tests, the status line and the outside temperature shown on the screen (`outside.txt`, refreshed every 15 s while the car is on):** files in the app's own folder.
+- **Current:** body control's `IBCMService.getDrvSeatHeatState` / `getAstSeatHeatState`. The steering wheel heat is only pushed by the car, so it isn't shown.
+- **Settings, and the outside temperature and Current shown on the screen (`outside.txt` every 15 s, `now.txt` every 4 s while the car is on):** files in the app's own folder.
 
 Files, in `gen5w-basic-seats-comfort/`: `root/java/.../Comfort.java` (the service), `app/` (the screen; `Route.java` says which version it's built for), `common/.../Daemon.java` (HMG-API's daemon, HMG-API version only), `mod.json`, `settings.json` and `svc/` (the HMG-API mod), `pkg/` (the NEMESIS package).
 

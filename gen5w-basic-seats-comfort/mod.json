@@ -7,7 +7,7 @@
     "DeFlight, LLC"
   ],
   "license": "MIT",
-  "description": "Each time the car starts, reads the outside temperature: at or below your heat temperature the front seat heat goes on with the steering wheel heat; at or above your cooling temperature the seat ventilation goes on; in between, nothing. Each has a level you pick: Low, Medium or High (default High). Two temperatures, Steering wheel heat too, Passenger seat too, the outside temperature now, and Test heat / Test cooling on its screen. Uses HMG-API's vehicle readings and seat commands (allow them in the HMG-API app). Open it from the Basic Seat Comfort tile in the app menu.",
+  "description": "Each time the car starts, reads the outside temperature: at or below your heat temperature the front seat heat goes on with the steering wheel heat; at or above your cooling temperature the seat ventilation goes on; in between, nothing. Each has a level you pick: Low, Medium or High (default High). Steering wheel heat too and Passenger seat too, °F or °C, and what the seats and wheel are doing now and the outside temperature on its screen. Uses HMG-API's vehicle readings and seat commands (allow them in the HMG-API app). Open it from the Basic Seat Comfort tile in the app menu.",
   "apps": [
     {
       "apk": "app/Comfort.apk",
@@ -35,7 +35,7 @@
     }
   ],
   "vehicle": {
-    "read": ["hv.ready", "outside_temp_f"],
+    "read": ["hv.ready", "outside_temp_f", "seat_state.driver", "seat_state.passenger", "wheel_heat"],
     "commands": ["seat_heat", "seat_vent", "wheel_heat"]
   }
 }

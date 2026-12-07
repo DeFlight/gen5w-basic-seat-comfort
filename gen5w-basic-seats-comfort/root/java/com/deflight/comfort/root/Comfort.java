@@ -50,11 +50,16 @@ import java.util.regex.Pattern;
  * seat_vent and wheel_heat low|medium|high/on. No binder calls and no log reading of its own.
  *
  * Settings: the app's /data/data/com.deflight.comfort/files/settings.properties (with HMG-API:
- * HMG-API's saved values for the mod, setting-get; the test request and the status line too). The app asks
- * for a test (heat, cool, off) by writing "request" there; the result goes to status.txt.
- * Levels: "heat_level" and "vent_level" (low, medium, high; anything else is high).
- * While the car is on, the current outside temperature (°F, empty when off or unknown) is
- * published every PUBLISH_MS for the app's screen: outside.txt (HMG-API: the "outside_f" value).
+ * HMG-API's saved values for the mod, setting-get). Levels: "heat_level" and "vent_level" (low,
+ * medium, high; anything else is high); "wheel_on"; "heat_passenger" and "vent_passenger" (1.1.0's
+ * "passenger" when they aren't set). What happened at each start goes to the log.
+ *
+ * For the app's screen, while the car is on: the outside temperature (°F, every TEMP_MS) and what
+ * the seats and wheel are doing now (every STATE_MS), as "driver,passenger,wheel" (seat: the
+ * climate step, 2 off, 3-5 ventilation, 6-8 heat; wheel: 1 on, 0 off; empty: unknown). Files
+ * outside.txt and now.txt (HMG-API: the "outside_f" and "now" values), written when they change.
+ * NEMESIS only, the seats are body control's getDrvSeatHeatState / getAstSeatHeatState; the wheel
+ * is only pushed by the car, so it stays unknown there.
  */
 public final class Comfort {
     private Comfort() {}
@@ -62,7 +67,7 @@ public final class Comfort {
     static final String VERSION = "1.2.0";
     static final File APP = new File("/data/data/com.deflight.comfort/files");
     static final int SEAT_OFF = 2;
-    static final long WAKE_GAP_MS = 60000, TEMP_WAIT_MS = 180000, DASH_WAIT_MS = 60000, PUBLISH_MS = 15000;
+    static final long WAKE_GAP_MS = 60000, TEMP_WAIT_MS = 180000, DASH_WAIT_MS = 60000, TEMP_MS = 15000, STATE_MS = 4000;
     static final SimpleDateFormat TIME = new SimpleDateFormat("MM-dd HH:mm:ss");
 
     static final Pattern OUT_TEMP = Pattern.compile("\"outTemperature\":(-?\\d+)");
@@ -91,18 +96,16 @@ public final class Comfort {
         boolean start = ign == null || ign;
         long since = System.currentTimeMillis() - 15000;   // log lines from this boot's last moments count
         long gap = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis();
-        long published = 0;
+        long tempAt = 0, stateAt = 0;
         while (true) {
             if (start) {
                 start = false;
                 onStart(since);
-                published = 0;
+                tempAt = stateAt = 0;
             }
-            request();
-            if (SystemClock.elapsedRealtime() - published >= PUBLISH_MS) {
-                published = SystemClock.elapsedRealtime();
-                publishTemp(ign, since);
-            }
+            long t = SystemClock.elapsedRealtime();
+            if (tempAt == 0 || t - tempAt >= TEMP_MS) { tempAt = t; publishTemp(ign, since); }
+            if (stateAt == 0 || t - stateAt >= STATE_MS) { stateAt = t; publishState(ign); }
             Thread.sleep(2000);
             Boolean now = ignition();
             long g = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis();
@@ -113,7 +116,7 @@ public final class Comfort {
                     since = System.currentTimeMillis() - 5000;
                 } else if (!now && Boolean.TRUE.equals(ign)) {
                     log("ignition off");
-                    published = 0;
+                    tempAt = stateAt = 0;
                 }
                 ign = now;
             } else if (g - gap > WAKE_GAP_MS) {   // ignition unreadable: fall back to the wake from sleep
@@ -131,17 +134,23 @@ public final class Comfort {
             String v = vehicle("hv.ready");
             return v == null ? null : !"0".equals(v);
         }
+        Integer v = bcm("getIGNStatus");
+        return v == null ? null : v != 0;
+    }
+
+    /** a no-argument int getter of the car's body control service (IBCMService), or null when it can't be read */
+    static Integer bcm(String method) {
         String iface = "com.hkmc.bcm.IBCMService";
         Parcel d = Parcel.obtain(), r = Parcel.obtain();
         try {
             IBinder b = binder(serviceName("BCM_SERVICE", "com.hkmc.micom.bcm"));
             if (b == null) return null;
-            java.lang.reflect.Field f = Class.forName(iface + "$Stub").getDeclaredField("TRANSACTION_getIGNStatus");
+            java.lang.reflect.Field f = Class.forName(iface + "$Stub").getDeclaredField("TRANSACTION_" + method);
             f.setAccessible(true);
             d.writeInterfaceToken(iface);
             b.transact(f.getInt(null), d, r, 0);
             r.readException();
-            return r.readInt() != 0;
+            return r.readInt();
         } catch (Throwable t) {
             return null;
         } finally {
@@ -155,7 +164,8 @@ public final class Comfort {
         Properties s = settings();
         boolean heat = on(s, "heat_on", true), cool = on(s, "vent_on", true);
         int below = num(s, "heat_below", 45), above = num(s, "vent_above", 85);
-        boolean passenger = on(s, "passenger", false);
+        boolean old = on(s, "passenger", false);
+        boolean heatPass = on(s, "heat_passenger", old), ventPass = on(s, "vent_passenger", old);
         String heatLvl = level(s, "heat_level"), ventLvl = level(s, "vent_level");
         boolean wheel = on(s, "wheel_on", true);
         if (!heat && !cool) {
@@ -172,14 +182,14 @@ public final class Comfort {
                 String v = vehicle("outside_temp_f");
                 try { if (v != null) { f = Math.round(Float.parseFloat(v)); from = "climate"; } }
                 catch (NumberFormatException e) { /* none yet */ }
-                if (f == null) { request(); Thread.sleep(3000); }
+                if (f == null) { publishState(true); Thread.sleep(3000); }
                 continue;
             }
             Integer[] r = outsideF(since);
             if (r[0] != null) { f = r[0]; from = "dash"; }
             else if (r[1] != null && SystemClock.elapsedRealtime() - t0 >= DASH_WAIT_MS) { f = r[1]; from = "telematics"; }
             if (f == null) {
-                request();   // tests still work while waiting
+                publishState(true);   // the screen's "Current" still updates while waiting
                 Thread.sleep(3000);
             }
         }
@@ -188,37 +198,13 @@ public final class Comfort {
             return;
         }
         if (heat && f <= below) {
-            String used = heat(passenger, heatLvl, wheel);
+            String used = heat(heatPass, heatLvl, wheel);
             status("Start: " + f + "°F (" + from + "), at or below " + below + "°F: seat heat " + label(used) + (wheel ? " and steering wheel heat on" : ""));
         } else if (cool && f >= above) {
-            String used = vent(passenger, ventLvl);
+            String used = vent(ventPass, ventLvl);
             status("Start: " + f + "°F (" + from + "), at or above " + above + "°F: seat ventilation " + label(used));
         } else {
             status("Start: " + f + "°F (" + from + "), nothing to do (heat at or below " + below + "°F, cooling at or above " + above + "°F)");
-        }
-    }
-
-    /** a test from the app: heat, cool or off */
-    static void request() {
-        String what;
-        if (HMGAPI) {
-            what = settings().getProperty("request", "").trim();
-            if (what.length() == 0) return;
-            hmgapiPut("request", "");
-        } else {
-            File r = new File(APP, "request");
-            if (!r.isFile()) return;
-            what = read(r).trim();
-            r.delete();
-        }
-        Properties set = settings();
-        boolean passenger = on(set, "passenger", false);
-        try {
-            if ("heat".equals(what)) { boolean wheel = on(set, "wheel_on", true); String used = heat(passenger, level(set, "heat_level"), wheel); status("Test: seat heat " + label(used) + (wheel ? " and steering wheel heat on" : "")); }
-            else if ("cool".equals(what)) { String used = vent(passenger, level(set, "vent_level")); status("Test: seat ventilation " + label(used)); }
-            else if ("off".equals(what)) { off(); status("All off: seats and steering wheel heat off"); }
-        } catch (Exception e) {
-            status("Test " + what + " failed: " + e.getMessage());
         }
     }
 
@@ -271,18 +257,6 @@ public final class Comfort {
     static int rank(String lvl) { return "low".equals(lvl) ? 0 : "medium".equals(lvl) ? 1 : 2; }
 
     static String label(String lvl) { return Character.toUpperCase(lvl.charAt(0)) + lvl.substring(1); }
-
-    static void off() throws Exception {
-        if (HMGAPI) {
-            vehicleDo("seat_heat", "driver", "off");
-            vehicleDo("seat_heat", "passenger", "off");
-            vehicleDo("wheel_heat", "off");
-            return;
-        }
-        seat("setFrontSeatHeatDrvStep", SEAT_OFF);
-        seat("setFrontSeatHeatAstStep", SEAT_OFF);
-        wheel(0);
-    }
 
     // ---- with HMG-API: its vehicle service, through hmgapid ----
 
@@ -466,6 +440,38 @@ public final class Comfort {
         writeApp("outside.txt", v);
     }
 
+    static String shownState = null;
+
+    /** what the seats and wheel are doing now, for the app's "Current": "driver,passenger,wheel". Written only when it changes */
+    static void publishState(Boolean ign) {
+        String v = "";
+        if (!Boolean.FALSE.equals(ign)) {
+            String drv, ast, whl;
+            if (HMGAPI) {
+                drv = vehicle("seat_state.driver");
+                ast = vehicle("seat_state.passenger");
+                whl = vehicle("wheel_heat");
+                if (whl != null) whl = "0".equals(whl.trim()) ? "0" : "1";
+            } else {
+                drv = step(bcm("getDrvSeatHeatState"));
+                ast = step(bcm("getAstSeatHeatState"));
+                whl = null;
+            }
+            v = step(drv) + "," + step(ast) + "," + (whl == null ? "" : whl);
+        }
+        if (v.equals(shownState)) return;
+        shownState = v;
+        if (HMGAPI) { hmgapiPut("now", v); return; }
+        writeApp("now.txt", v);
+    }
+
+    /** a climate step 2-8 as text, else empty (unknown) */
+    static String step(Integer n) { return n != null && n >= 2 && n <= 8 ? String.valueOf(n) : ""; }
+
+    static String step(String n) {
+        try { return n == null ? "" : step(Integer.valueOf(n.trim())); } catch (NumberFormatException e) { return ""; }
+    }
+
     /** a logcat -v time line's time (this year), or 0 */
     static long lineTime(String l) {
         Matcher m = LOG_TIME.matcher(l);
@@ -501,7 +507,7 @@ public final class Comfort {
 
     static boolean on(Properties p, String k, boolean d) {
         String v = p.getProperty(k);
-        return v == null ? d : "true".equals(v.trim());
+        return v == null || v.trim().length() == 0 ? d : "true".equals(v.trim());
     }
 
     static int num(Properties p, String k, int d) {
@@ -521,14 +527,9 @@ public final class Comfort {
         }
     }
 
-    /** the app's status line (readable by the app), and the log */
+    /** what happened at a start: the log (comfort.log, or the service's log in the HMG-API app) */
     static void status(String s) {
         log(s);
-        if (HMGAPI) {   // the app reads it from HMG-API's saved values
-            hmgapiPut("status", TIME.format(new Date()) + "  " + s);
-            return;
-        }
-        writeApp("status.txt", TIME.format(new Date()) + "  " + s + "\n");
     }
 
     /** a file in the app's folder, readable by the app */

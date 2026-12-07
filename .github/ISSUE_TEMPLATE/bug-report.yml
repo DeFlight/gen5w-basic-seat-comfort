@@ -42,26 +42,18 @@ body:
     id: settings
     attributes:
       label: Your settings
-      description: Heat on or off and its temperature, Cooling on or off and its temperature, Passenger seat too
-      placeholder: Heat on at 45°F, Cooling on at 85°F, passenger off
+      description: Heat on or off, its temperature and level, Steering wheel heat too, Cooling on or off, its temperature and level, Passenger seat too on each
+      placeholder: Heat on at 45°F Medium, wheel on, passenger off; Cooling on at 85°F High, passenger off
     validations:
       required: true
   - type: textarea
     id: what
     attributes:
       label: What happened
-      description: The outside temperature the dashboard showed, what you expected, and what the seats and wheel did. Did Test heat and Test cooling work?
+      description: The outside temperature the dashboard showed, what you expected, what the seats and wheel did, and what Current showed
       placeholder: |
         Dashboard 62°F, heat set to 55°F: the seat heat came on anyway
-        Test heat and Test cooling both work
-    validations:
-      required: true
-  - type: input
-    id: status
-    attributes:
-      label: Status line
-      description: The line at the bottom of the Basic Seat Comfort screen, right after it happened
-      placeholder: "12-06 18:22:11 Start: 62°F (dash), nothing to do (heat at or below 55°F, cooling at or above 85°F)"
+        Current showed Driver Heat High
     validations:
       required: true
   - type: textarea

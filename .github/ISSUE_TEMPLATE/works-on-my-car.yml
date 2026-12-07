@@ -40,6 +40,6 @@ body:
     id: tested
     attributes:
       label: What you tested
-      description: Test heat, Test cooling, and a start with heat or cooling coming on by itself
+      description: A start with heat or cooling coming on by itself, the level you picked, and whether Current and Outside now show
     validations:
       required: true

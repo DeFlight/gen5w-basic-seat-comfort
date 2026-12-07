@@ -1,16 +1,18 @@
 {
   "version": 1,
   "settings": [
-    { "key": "heat_on", "type": "text", "default": "true", "private": true, "title": "Heat", "description": "Set on Basic Seat Comfort's screen: true or false." },
-    { "key": "heat_below", "type": "text", "default": "45", "private": true, "title": "Heat at or below (°F)", "description": "Set on Basic Seat Comfort's screen." },
-    { "key": "heat_level", "type": "text", "default": "high", "private": true, "title": "Seat heat level", "description": "Set on Basic Seat Comfort's screen: low, medium or high." },
-    { "key": "wheel_on", "type": "text", "default": "true", "private": true, "title": "Steering wheel heat too", "description": "Set on Basic Seat Comfort's screen: true or false." },
-    { "key": "vent_on", "type": "text", "default": "true", "private": true, "title": "Cooling", "description": "Set on Basic Seat Comfort's screen: true or false." },
-    { "key": "vent_above", "type": "text", "default": "85", "private": true, "title": "Cooling at or above (°F)", "description": "Set on Basic Seat Comfort's screen." },
-    { "key": "vent_level", "type": "text", "default": "high", "private": true, "title": "Seat ventilation level", "description": "Set on Basic Seat Comfort's screen: low, medium or high." },
-    { "key": "passenger", "type": "text", "default": "false", "private": true, "title": "Passenger seat too", "description": "Set on Basic Seat Comfort's screen: true or false." },
-    { "key": "request", "type": "text", "default": "", "private": true, "title": "Test", "description": "Set by Test heat, Test cooling and All off; the service clears it." },
-    { "key": "outside_f", "type": "text", "default": "", "private": true, "title": "Outside now (°F)", "description": "The outside temperature while the car is on, written by the service for the screen." },
-    { "key": "status", "type": "text", "default": "", "private": true, "title": "Status", "description": "What happened at the last start or test, written by the service." }
+    {"key": "heat_on", "type": "text", "default": "true", "private": true, "title": "Heat", "description": "Set on Basic Seat Comfort's screen: true or false."},
+    {"key": "heat_below", "type": "text", "default": "45", "private": true, "title": "Heat at or below (°F)", "description": "Set on Basic Seat Comfort's screen."},
+    {"key": "heat_level", "type": "text", "default": "high", "private": true, "title": "Seat heat level", "description": "Set on Basic Seat Comfort's screen: low, medium or high."},
+    {"key": "wheel_on", "type": "text", "default": "true", "private": true, "title": "Steering wheel heat too", "description": "Set on Basic Seat Comfort's screen: true or false."},
+    {"key": "heat_passenger", "type": "text", "default": "", "private": true, "title": "Passenger seat too (heat)", "description": "Set on Basic Seat Comfort's screen: true or false."},
+    {"key": "vent_on", "type": "text", "default": "true", "private": true, "title": "Cooling", "description": "Set on Basic Seat Comfort's screen: true or false."},
+    {"key": "vent_above", "type": "text", "default": "85", "private": true, "title": "Cooling at or above (°F)", "description": "Set on Basic Seat Comfort's screen."},
+    {"key": "vent_level", "type": "text", "default": "high", "private": true, "title": "Seat ventilation level", "description": "Set on Basic Seat Comfort's screen: low, medium or high."},
+    {"key": "vent_passenger", "type": "text", "default": "", "private": true, "title": "Passenger seat too (cooling)", "description": "Set on Basic Seat Comfort's screen: true or false."},
+    {"key": "passenger", "type": "text", "default": "false", "private": true, "title": "Passenger seat too (1.1.0)", "description": "1.1.0's one passenger setting: the start for the two above."},
+    {"key": "unit", "type": "text", "default": "F", "private": true, "title": "Temperature unit", "description": "Set on Basic Seat Comfort's screen: F or C."},
+    {"key": "outside_f", "type": "text", "default": "", "private": true, "title": "Outside now (°F)", "description": "The outside temperature while the car is on, written by the service for the screen."},
+    {"key": "now", "type": "text", "default": "", "private": true, "title": "Current", "description": "What the seats and wheel are doing now, written by the service for the screen."}
   ]
 }
