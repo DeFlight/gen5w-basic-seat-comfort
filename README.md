@@ -116,11 +116,12 @@ No HMG-API needed. If the HMG-API version is installed, remove it first.
 
 1. Unzip `gen5w-basic-seats-comfort-v<version>-nemesis-only-usb.zip` onto the top level of a FAT32 or exFAT USB drive, so the drive has `NEMESIS.data` and the `packages` folder at its top level. Keep only one NEMESIS package on the drive.
 2. Once Android is up, plug the drive into the car and confirm the install of "Gen5W Basic Seat Comfort".
-3. Open Basic Seat Comfort with **Launch** in NEMESIS Manager and set your temperatures and levels.
+3. **Restart the head unit.** Basic Seat Comfort doesn't work until you do.
+4. Open Basic Seat Comfort with **Launch** in NEMESIS Manager and set your temperatures and levels.
 
 To remove it, uninstall Gen5W Basic Seat Comfort in NEMESIS Manager.
 
-Updates install the same way and keep your settings.
+Updates install the same way, restart included, and keep your settings.
 
 ## How it works
 
