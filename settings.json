@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "settings": [
+    { "key": "heat_on", "type": "text", "default": "true", "private": true, "title": "Heat", "description": "Set on Basic Seat Comfort's screen: true or false." },
+    { "key": "heat_below", "type": "text", "default": "45", "private": true, "title": "Heat at or below (°F)", "description": "Set on Basic Seat Comfort's screen." },
+    { "key": "vent_on", "type": "text", "default": "true", "private": true, "title": "Cooling", "description": "Set on Basic Seat Comfort's screen: true or false." },
+    { "key": "vent_above", "type": "text", "default": "85", "private": true, "title": "Cooling at or above (°F)", "description": "Set on Basic Seat Comfort's screen." },
+    { "key": "passenger", "type": "text", "default": "false", "private": true, "title": "Passenger seat too", "description": "Set on Basic Seat Comfort's screen: true or false." },
+    { "key": "request", "type": "text", "default": "", "private": true, "title": "Test", "description": "Set by Test heat, Test cooling and All off; the service clears it." },
+    { "key": "status", "type": "text", "default": "", "private": true, "title": "Status", "description": "What happened at the last start or test, written by the service." }
+  ]
+}

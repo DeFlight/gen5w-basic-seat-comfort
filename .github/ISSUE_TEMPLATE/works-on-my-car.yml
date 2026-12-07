@@ -18,15 +18,22 @@ body:
     id: firmware
     attributes:
       label: Head unit software
-      description: The head unit's software version
+      description: The head unit's software version (HMG-API's Car Report shows it)
       placeholder: CEEV.USA.0000.V015.012.260507
     validations:
       required: true
   - type: input
     id: versions
     attributes:
-      label: NEMESIS version, and Gen5W Basic Seat Comfort version
-      placeholder: NEMESIS 1.17.3, Gen5W Basic Seat Comfort 1.1.0
+      label: HMG-API or NEMESIS version, and Gen5W Basic Seat Comfort version
+      placeholder: HMG-API 1.1.0, Gen5W Basic Seat Comfort 1.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: route
+    attributes:
+      label: Installed with
+      options: [With HMG-API, NEMESIS only]
     validations:
       required: true
   - type: textarea

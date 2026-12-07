@@ -42,7 +42,14 @@ import java.util.regex.Pattern;
  * the car starts before it has a reading (1.0.2 took that as -40°F and turned the heat on). Only lines logged since this start count, so a reading from before the car slept
  * isn't used.
  *
- * Settings: the app's /data/data/com.deflight.comfort/files/settings.properties. The app asks
+ * With HMG-API (the HMG-API version: HMGAPI_MOD is set) the car goes through HMG-API's vehicle
+ * service instead (hmgapid vehicle / vehicle-do, listed in mod.json, the owner's consent):
+ * the start is hv.ready turning 1, the temperature is outside_temp_f (climate control's, -40
+ * "no reading yet" already handled by HMG-API), and the seats and wheel are seat_heat,
+ * seat_vent and wheel_heat high/on. No binder calls and no log reading of its own.
+ *
+ * Settings: the app's /data/data/com.deflight.comfort/files/settings.properties (with HMG-API:
+ * HMG-API's saved values for the mod, setting-get; the test request and the status line too). The app asks
  * for a test (heat, cool, off) by writing "request" there; the result goes to status.txt.
  */
 public final class Comfort {
@@ -58,10 +65,13 @@ public final class Comfort {
     static final Pattern UI_TEMP = Pattern.compile("setOutsideTempUIAdvanced::temp = (-?\\d+)(?:\\.\\d+)?(?:.*?tempunit = (-?\\d+))?");
     static final Pattern LOG_TIME = Pattern.compile("^(\\d\\d)-(\\d\\d) (\\d\\d):(\\d\\d):(\\d\\d)\\.(\\d\\d\\d)");
 
+    /** the HMG-API version: the car through HMG-API's vehicle service */
+    static final boolean HMGAPI = System.getenv("HMGAPI_MOD") != null;
+
     public static void main(String[] args) {
-        log("Gen5W Basic Seat Comfort service " + VERSION + " starting");
+        log("Gen5W Basic Seat Comfort service " + VERSION + " starting" + (HMGAPI ? " (HMG-API)" : ""));
         try {
-            waitForService(usmName());
+            if (!HMGAPI) waitForService(usmName());
             run();
         } catch (Throwable t) {
             log("stopped: " + t);
@@ -104,8 +114,12 @@ public final class Comfort {
         }
     }
 
-    /** the car's ignition (IG1) from its BCM service, or null when it can't be read */
+    /** the car's ignition (IG1) from its BCM service (with HMG-API: hv.ready), or null when it can't be read */
     static Boolean ignition() {
+        if (HMGAPI) {
+            String v = vehicle("hv.ready");
+            return v == null ? null : !"0".equals(v);
+        }
         String iface = "com.hkmc.bcm.IBCMService";
         Parcel d = Parcel.obtain(), r = Parcel.obtain();
         try {
@@ -141,6 +155,13 @@ public final class Comfort {
         String from = null;
         long t0 = SystemClock.elapsedRealtime(), end = t0 + TEMP_WAIT_MS;
         while (f == null && SystemClock.elapsedRealtime() < end) {
+            if (HMGAPI) {
+                String v = vehicle("outside_temp_f");
+                try { if (v != null) { f = Math.round(Float.parseFloat(v)); from = "climate"; } }
+                catch (NumberFormatException e) { /* none yet */ }
+                if (f == null) { request(); Thread.sleep(3000); }
+                continue;
+            }
             Integer[] r = outsideF(since);
             if (r[0] != null) { f = r[0]; from = "dash"; }
             else if (r[1] != null && SystemClock.elapsedRealtime() - t0 >= DASH_WAIT_MS) { f = r[1]; from = "telematics"; }
@@ -166,10 +187,17 @@ public final class Comfort {
 
     /** a test from the app: heat, cool or off */
     static void request() {
-        File r = new File(APP, "request");
-        if (!r.isFile()) return;
-        String what = read(r).trim();
-        r.delete();
+        String what;
+        if (HMGAPI) {
+            what = settings().getProperty("request", "").trim();
+            if (what.length() == 0) return;
+            hmgapiPut("request", "");
+        } else {
+            File r = new File(APP, "request");
+            if (!r.isFile()) return;
+            what = read(r).trim();
+            r.delete();
+        }
         boolean passenger = on(settings(), "passenger", false);
         try {
             if ("heat".equals(what)) { heat(passenger); status("Test: seat heat High and steering wheel heat on"); }
@@ -181,20 +209,98 @@ public final class Comfort {
     }
 
     static void heat(boolean passenger) throws Exception {
+        if (HMGAPI) {
+            vehicleDo("seat_heat", "driver", "high");
+            if (passenger) vehicleDo("seat_heat", "passenger", "high");
+            vehicleDo("wheel_heat", "on");
+            return;
+        }
         seat("setFrontSeatHeatDrvStep", HEAT_HIGH);
         if (passenger) seat("setFrontSeatHeatAstStep", HEAT_HIGH);
         wheel(1);
     }
 
     static void vent(boolean passenger) throws Exception {
+        if (HMGAPI) {
+            vehicleDo("seat_vent", "driver", "high");
+            if (passenger) vehicleDo("seat_vent", "passenger", "high");
+            return;
+        }
         seat("setFrontSeatHeatDrvStep", VENT_HIGH);
         if (passenger) seat("setFrontSeatHeatAstStep", VENT_HIGH);
     }
 
     static void off() throws Exception {
+        if (HMGAPI) {
+            vehicleDo("seat_heat", "driver", "off");
+            vehicleDo("seat_heat", "passenger", "off");
+            vehicleDo("wheel_heat", "off");
+            return;
+        }
         seat("setFrontSeatHeatDrvStep", SEAT_OFF);
         seat("setFrontSeatHeatAstStep", SEAT_OFF);
         wheel(0);
+    }
+
+    // ---- with HMG-API: its vehicle service, through hmgapid ----
+
+    /** a reading (hmgapid vehicle <name>), or null when HMG-API has none ("-") or doesn't answer */
+    static String vehicle(String name) {
+        String[] r = hmgapid("vehicle", name);
+        if (r == null || !"0".equals(r[0])) return null;
+        String l = r[1].trim();
+        if (!l.startsWith(name + " ")) return null;
+        String v = l.substring(name.length() + 1).trim();
+        return v.length() == 0 || "-".equals(v) ? null : v;
+    }
+
+    /** a command (hmgapid vehicle-do ...); HMG-API's refusal (not allowed yet, no such seat) becomes the error */
+    static void vehicleDo(String... args) throws Exception {
+        String[] a = new String[args.length + 1];
+        a[0] = "vehicle-do";
+        System.arraycopy(args, 0, a, 1, args.length);
+        String[] r = hmgapid(a);
+        String l = r == null ? "" : r[1].trim();
+        log("vehicle-do " + join(args) + ": " + (l.length() == 0 ? "no answer" : l));
+        if (!l.startsWith("ok")) throw new IOException(l.length() == 0 ? "HMG-API didn't answer" : l);
+    }
+
+    /** {exit code, output} from hmgapid, or null when it can't be reached */
+    static String[] hmgapid(String... args) {
+        try {
+            return com.deflight.comfort.Daemon.call(args);
+        } catch (IOException e) {
+            log("hmgapid " + args[0] + ": " + e.getMessage());
+            return null;
+        }
+    }
+
+    /** the HMG-API version's settings: HMG-API's saved values for this mod (JSON), or {} */
+    static org.json.JSONObject hmgapiSettings() {
+        String[] r = hmgapid("setting-get");
+        try {
+            return r != null && "0".equals(r[0]) && r[1].trim().length() > 0 ? new org.json.JSONObject(r[1]) : new org.json.JSONObject();
+        } catch (Exception e) {
+            return new org.json.JSONObject();
+        }
+    }
+
+    /** sets some keys of HMG-API's saved values, keeping the others (setting-set replaces them all) */
+    static synchronized void hmgapiPut(String... kv) {
+        try {
+            org.json.JSONObject o = hmgapiSettings();
+            for (int i = 0; i + 1 < kv.length; i += 2) o.put(kv[i], kv[i + 1]);
+            String[] r = hmgapid("setting-set", o.toString());
+            if (r == null || !"0".equals(r[0])) log("setting-set: " + (r == null ? "no answer" : r[1].trim()));
+        } catch (Exception e) {
+            log("setting-set: " + e);
+        }
+    }
+
+    static String join(String[] a) {
+        StringBuilder b = new StringBuilder();
+        for (String s : a) b.append(b.length() == 0 ? "" : " ").append(s);
+        return b.toString();
     }
 
     // ---- the car's calls ----
@@ -312,6 +418,14 @@ public final class Comfort {
 
     static Properties settings() {
         Properties p = new Properties();
+        if (HMGAPI) {
+            org.json.JSONObject o = hmgapiSettings();
+            for (java.util.Iterator<?> i = o.keys(); i.hasNext(); ) {
+                String k = (String) i.next();
+                p.setProperty(k, o.optString(k));
+            }
+            return p;
+        }
         try {
             FileInputStream in = new FileInputStream(new File(APP, "settings.properties"));
             try { p.load(in); } finally { in.close(); }
@@ -344,6 +458,10 @@ public final class Comfort {
     /** the app's status line (readable by the app), and the log */
     static void status(String s) {
         log(s);
+        if (HMGAPI) {   // the app reads it from HMG-API's saved values
+            hmgapiPut("status", TIME.format(new Date()) + "  " + s);
+            return;
+        }
         if (!APP.isDirectory()) return;
         File f = new File(APP, "status.txt");
         try {

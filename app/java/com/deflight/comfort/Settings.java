@@ -23,9 +23,10 @@ import java.util.Properties;
 
 /**
  * Basic Seat Comfort's settings: the heat and cooling temperatures, the passenger seat, and tests.
- * Saved at once to files/settings.properties, which the root service reads at each start.
- * A test is a word in files/request (heat, cool, off) that the root service carries out; it
- * writes what happened to files/status.txt.
+ * Saved at once, and read by the service at each start. NEMESIS only: files/settings.properties;
+ * a test is a word in files/request (heat, cool, off) and the service writes files/status.txt.
+ * With HMG-API: the same keys in HMG-API's saved values for the mod (Route), "request" and
+ * "status" included, through hmgapid (Daemon), off the UI thread.
  *
  * Looks like DeFlight's other Gen5W apps (Button Mapper, Light Studio): the car's day or night
  * colours, the cyan of the app-menu tiles, light titles and rounded cards.
@@ -60,6 +61,9 @@ public final class Settings extends Activity {
 
     final Properties s = new Properties();
     final Handler ui = new Handler();
+    /** the HMG-API version's calls to hmgapid, one at a time, off the UI thread */
+    final java.util.concurrent.ExecutorService bg = java.util.concurrent.Executors.newSingleThreadExecutor();
+    static final String[] KEYS = { "heat_on", "heat_below", "vent_on", "vent_above", "passenger" };
     Typeface light, regular, bold;
     TextView status;
 
@@ -263,8 +267,12 @@ public final class Settings extends Activity {
         t.setBackgroundDrawable(main ? pressable(ACCENT, ACCENT_PRESSED, 0, dp(18)) : pressable(Color.TRANSPARENT, PRESS, CARD_EDGE, dp(18)));
         t.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                write(new File(getFilesDir(), "request"), what);
                 status.setText("Sending: " + what + " …");
+                if (Route.NEMESIS_ONLY) { write(new File(getFilesDir(), "request"), what); return; }
+                bg.execute(new Runnable() { @Override public void run() {
+                    try { put(new String[] { "request", what }); }
+                    catch (final Exception e) { ui.post(new Runnable() { @Override public void run() { status.setText("Couldn't reach HMG-API: " + e.getMessage()); } }); }
+                }});
             }
         });
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -275,6 +283,21 @@ public final class Settings extends Activity {
 
     void showStatus() {
         if (status == null) return;
+        if (!Route.NEMESIS_ONLY) {
+            bg.execute(new Runnable() { @Override public void run() {
+                String t;
+                try {
+                    org.json.JSONObject o = saved();
+                    if (o.optString("request", "").length() > 0) return;   // the service hasn't taken the test yet
+                    t = o.optString("status", "");
+                } catch (Exception e) {
+                    t = "Couldn't reach HMG-API: " + e.getMessage();
+                }
+                final String line = t.length() == 0 ? "Nothing yet: what happened at the next start or test shows here." : t;
+                ui.post(new Runnable() { @Override public void run() { if (status != null) status.setText(line); } });
+            }});
+            return;
+        }
         if (new File(getFilesDir(), "request").isFile()) return;   // the service hasn't taken the test yet
         File f = new File(getFilesDir(), "status.txt");
         String t = f.isFile() ? read(f).trim() : "";
@@ -284,6 +307,16 @@ public final class Settings extends Activity {
     // ---- settings ----
 
     void load() {
+        if (!Route.NEMESIS_ONLY) {   // HMG-API's saved values; the screen shows the defaults until they're in
+            bg.execute(new Runnable() { @Override public void run() {
+                try {
+                    org.json.JSONObject o = saved();
+                    for (String k : KEYS) if (o.has(k)) s.setProperty(k, o.optString(k));
+                    ui.post(new Runnable() { @Override public void run() { build(); } });
+                } catch (Exception e) { /* the defaults; the status line says why */ }
+            }});
+            return;
+        }
         try {
             FileInputStream in = new FileInputStream(new File(getFilesDir(), "settings.properties"));
             try { s.load(in); } finally { in.close(); }
@@ -295,9 +328,31 @@ public final class Settings extends Activity {
         try { return Integer.parseInt(s.getProperty(k, "").trim()); } catch (NumberFormatException e) { return d; }
     }
 
+    /** HMG-API's saved values for this mod */
+    static org.json.JSONObject saved() throws Exception {
+        String j = Daemon.settingGet();
+        return new org.json.JSONObject(j.trim().length() == 0 ? "{}" : j);
+    }
+
+    /** sets some keys of HMG-API's saved values, keeping the others (the service's status, a pending test) */
+    static void put(String[] kv) throws Exception {
+        org.json.JSONObject o = saved();
+        for (int i = 0; i + 1 < kv.length; i += 2) o.put(kv[i], kv[i + 1]);
+        Daemon.settingSet(o.toString());
+    }
+
     void save() {
         for (String[] d : new String[][] { { "heat_on", "true" }, { "heat_below", "45" }, { "vent_on", "true" }, { "vent_above", "85" }, { "passenger", "false" } }) {
             if (s.getProperty(d[0]) == null) s.setProperty(d[0], d[1]);
+        }
+        if (!Route.NEMESIS_ONLY) {
+            final String[] kv = new String[KEYS.length * 2];
+            for (int i = 0; i < KEYS.length; i++) { kv[2 * i] = KEYS[i]; kv[2 * i + 1] = s.getProperty(KEYS[i]); }
+            bg.execute(new Runnable() { @Override public void run() {
+                try { put(kv); }
+                catch (final Exception e) { ui.post(new Runnable() { @Override public void run() { if (status != null) status.setText("Couldn't save: " + e.getMessage()); } }); }
+            }});
+            return;
         }
         try {
             File tmp = new File(getFilesDir(), "settings.tmp");

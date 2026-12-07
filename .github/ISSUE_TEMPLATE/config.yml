@@ -3,6 +3,9 @@ contact_links:
   - name: Read the README first
     url: https://github.com/DeFlight/gen5w-basic-seats-comfort#readme
     about: How Basic Seat Comfort works, what it can and can't do, and install steps
+  - name: HMG-API problems
+    url: https://github.com/Open-HMG/HMG-API/issues
+    about: Problems with HMG-API itself (installing, the HMG-API app, other mods) go to HMG-API
   - name: NEMESIS problems
     url: https://github.com/xwtk/hmg_nemesis/issues
     about: Problems with NEMESIS itself (installing, NEMESIS Manager, other packages) go to NEMESIS
