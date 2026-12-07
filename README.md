@@ -37,7 +37,7 @@ That's all it does: two temperatures and a level for each. By DeFlight, LLC.
 
 Open the **Basic Seat Comfort** tile in the car's app menu (NEMESIS only: **Launch** on Gen5W Basic Seat Comfort in NEMESIS Manager, or its card on the ccNC home screen if you use ccNC). It follows the car's day and night colours. Every change saves at once.
 
-- **Current** (top right): what the driver's seat, the passenger's seat and the steering wheel heat are doing now, for example `Heat High`, `Vent Low` or `Off`. `--` when the car hasn't said yet. The car doesn't have to be on. NEMESIS only, the steering wheel always shows `--`: the car doesn't let it be read there.
+- **Current** (top right): what the driver's seat, the passenger's seat and the steering wheel heat are doing now, for example `Heat High`, `Vent Low` or `Off`. `--` when the car hasn't said yet. The car doesn't have to be on. The steering wheel shows once the car has sent its heating status (it sends it when the wheel heat changes).
 - **Outside now** (top right): the outside temperature the car shows, whenever the screen is on; the car doesn't have to be on. `--` when the car has no reading yet.
 - **°F | °C** (top right): how every temperature on the screen is shown and set. Default °F.
 - **Heat: Off | On** and its temperature (**−** / **+**, default 45 °F): seat heat on at or below it, at the **Seat heat level** you pick (**Low | Medium | High**, default High).
@@ -137,7 +137,7 @@ The two versions share the app and the service; the service picks its way by whe
 - **Start:** the car's ignition every 2 s (`IBCMService.getIGNStatus`). If it can't be read: the head unit starting or waking from sleep.
 - **Temperature:** from the car's log since that start: the dashboard's `setOutsideTempUIAdvanced` line first; after 60 s the connected-services `"outTemperature"` value (°C), ignoring −40, which it reports before it has a reading.
 - **Seats and wheel:** the car's own calls, as its climate screen uses them: `IUSMService.setFrontSeatHeatDrvStep` / `setFrontSeatHeatAstStep` (2 off, 3–5 ventilation low–high, 6–8 heat low–high; High is 5 and 8) and `IVRService.set_StrgWhlHeated_Cmd_AVN`. Call numbers come from the car's own interfaces.
-- **Current:** body control's `IBCMService.getDrvSeatHeatState` / `getAstSeatHeatState`. The steering wheel heat is only pushed by the car, so it isn't shown.
+- **Current:** body control's `IBCMService.getDrvSeatHeatState` / `getAstSeatHeatState` for the seats. The steering wheel heat has no getter: the service registers with body control (`registerBCMListener`) and reads its heating status push (`onRemoteTeleHeatingStatusChanged`).
 - **Settings, and the outside temperature and Current shown on the screen (`outside.txt` every 15 s, `now.txt` every 4 s, car on or not):** files in the app's own folder.
 
 Files, in `gen5w-basic-seats-comfort/`: `root/java/.../Comfort.java` (the service), `app/` (the screen; `Route.java` says which version it's built for), `common/.../Daemon.java` (HMG-API's daemon, HMG-API version only), `mod.json`, `settings.json` and `svc/` (the HMG-API mod), `pkg/` (the NEMESIS package).

@@ -59,7 +59,8 @@ import java.util.regex.Pattern;
  * climate step, 2 off, 3-5 ventilation, 6-8 heat; wheel: 1 on, 0 off; empty: unknown). Files
  * outside.txt and now.txt (HMG-API: the "outside_f" and "now" values), written when they change.
  * NEMESIS only, the seats are body control's getDrvSeatHeatState / getAstSeatHeatState; the wheel
- * is only pushed by the car, so it stays unknown there.
+ * has no getter, so the service listens to body control (registerBCMListener) for its heating
+ * status push (onRemoteTeleHeatingStatusChanged: wheel, defogger); unknown until the car sends one.
  */
 public final class Comfort {
     private Comfort() {}
@@ -455,7 +456,9 @@ public final class Comfort {
             } else {
                 drv = step(bcm("getDrvSeatHeatState"));
                 ast = step(bcm("getAstSeatHeatState"));
-                whl = null;
+                listenBcm();
+                int w = wheelPush;
+                whl = w == Integer.MIN_VALUE ? null : (w != 0 ? "1" : "0");
             }
             v = step(drv) + "," + step(ast) + "," + (whl == null ? "" : whl);
         }
@@ -463,6 +466,75 @@ public final class Comfort {
         shownState = v;
         if (HMGAPI) { hmgapiPut("now", v); return; }
         writeApp("now.txt", v);
+    }
+
+    // ---- NEMESIS only: the steering wheel heat, which body control only pushes ----
+
+    /** the wheel heat from body control's last heating status push (0 off); MIN_VALUE: not heard yet */
+    static volatile int wheelPush = Integer.MIN_VALUE;
+    static IBinder bcmBinder;
+    static android.os.Binder bcmListener;
+    static String bcmFailure;
+
+    /**
+     * Registers with body control for its pushes (again when its service restarted). The listener
+     * is a plain binder handed over through the car's own IBCMListener proxy; it reads only the
+     * heating status and acknowledges every other callback.
+     */
+    static void listenBcm() {
+        try {
+            IBinder b = binder(serviceName("BCM_SERVICE", "com.hkmc.micom.bcm"));
+            if (b == null) return;
+            if (bcmListener != null && b == bcmBinder && b.isBinderAlive()) return;
+            final String iface = "com.hkmc.bcm.IBCMListener";
+            java.lang.reflect.Field f = Class.forName(iface + "$Stub").getDeclaredField("TRANSACTION_onRemoteTeleHeatingStatusChanged");
+            f.setAccessible(true);
+            final int heating = f.getInt(null);
+            android.os.Binder l = new android.os.Binder() {
+                { attachInterface(null, iface); }   // no local interface: asInterface wraps it in the car's proxy
+                @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
+                    if (code == INTERFACE_TRANSACTION) {
+                        if (reply != null) reply.writeString(iface);
+                        return true;
+                    }
+                    if (code == heating) {
+                        try {
+                            data.enforceInterface(iface);
+                            int w = data.readInt();
+                            if (wheelPush != w) log("steering wheel heat: " + w);
+                            wheelPush = w;
+                        } catch (Throwable t) { log("heating status: " + t); }
+                    }
+                    if (reply != null) acknowledge(data, reply);
+                    return true;
+                }
+            };
+            Object proxy = Class.forName(iface + "$Stub").getMethod("asInterface", IBinder.class).invoke(null, l);
+            Object svc = Class.forName("com.hkmc.bcm.IBCMService$Stub").getMethod("asInterface", IBinder.class).invoke(null, b);
+            Class.forName("com.hkmc.bcm.IBCMService").getMethod("registerBCMListener", Class.forName(iface), IBinder.class).invoke(svc, proxy, l);
+            bcmBinder = b;
+            bcmListener = l;
+            bcmFailure = null;
+            log("listening to body control for the steering wheel heat");
+        } catch (Throwable t) {
+            String m = t instanceof java.lang.reflect.InvocationTargetException ? String.valueOf(t.getCause()) : String.valueOf(t);
+            if (!m.equals(bcmFailure)) log("can't listen to body control: " + m);
+            bcmFailure = m;
+        }
+    }
+
+    /**
+     * Answers a callback the car is waiting on. Some of IBCMListener's callbacks have an "out" array:
+     * the caller sends only its length, as the last int, and reads an array that long back (a reply
+     * without one makes the car's service throw). Others never read past the no-exception mark.
+     */
+    static void acknowledge(Parcel data, Parcel reply) {
+        reply.writeNoException();
+        int end = data.dataSize();
+        if (end < 4) return;
+        data.setDataPosition(end - 4);
+        int n = data.readInt();
+        if (n >= 0 && n <= 65536) reply.writeByteArray(new byte[n]);
     }
 
     /** a climate step 2-8 as text, else empty (unknown) */
