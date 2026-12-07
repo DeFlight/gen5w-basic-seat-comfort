@@ -38,8 +38,8 @@ import java.util.regex.Pattern;
  * The outside temperature comes from the car's log: the dashboard's
  * "setOutsideTempUIAdvanced::temp = X / tempunit = U" (U 1 Celsius, 2 Fahrenheit, other: not
  * ready), the number the car shows. Only if that hasn't shown up within DASH_WAIT_MS: the
- * telematics "outTemperature" value (Celsius), which can differ from the dash (1.0.2 used it
- * first and read 55°F or less with the dash at 62). Only lines logged since this start count, so a reading from before the car slept
+ * telematics "outTemperature" value (Celsius), ignoring -40, which it reports right after
+ * the car starts before it has a reading (1.0.2 took that as -40°F and turned the heat on). Only lines logged since this start count, so a reading from before the car slept
  * isn't used.
  *
  * Settings: the app's /data/data/com.deflight.comfort/files/settings.properties. The app asks
@@ -48,7 +48,7 @@ import java.util.regex.Pattern;
 public final class Comfort {
     private Comfort() {}
 
-    static final String VERSION = "1.0.3";
+    static final String VERSION = "1.0.4";
     static final File APP = new File("/data/data/com.deflight.comfort/files");
     static final int SEAT_OFF = 2, VENT_HIGH = 5, HEAT_HIGH = 8;
     static final long WAKE_GAP_MS = 60000, TEMP_WAIT_MS = 180000, DASH_WAIT_MS = 60000;
@@ -274,7 +274,9 @@ public final class Comfort {
                 Matcher m = OUT_TEMP.matcher(l);
                 if (m.find()) {
                     int c = Integer.parseInt(m.group(1));
-                    if (c >= -50 && c <= 60) telematics = c * 9 / 5 + 32;
+                    // -40 is telematics' "no reading yet" (seen right after the car starts, with
+                    // the dash at 62-75°F): never a temperature here
+                    if (c > -40 && c <= 60) telematics = c * 9 / 5 + 32;
                     continue;
                 }
                 m = UI_TEMP.matcher(l);

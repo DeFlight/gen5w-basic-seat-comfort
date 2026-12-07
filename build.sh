@@ -8,7 +8,7 @@ set -eu
 cd "$(dirname "$0")"
 : "${ANDROID_JAR:?}" "${BUILD_TOOLS:?}" "${APP_KEYSTORE:?}" "${APP_KEYSTORE_PASS:?}"
 JAVAC=${JAVAC:-javac}
-V=1.0.3
+V=1.0.4
 B=out/build
 rm -rf out && mkdir -p $B/app/cls $B/app/dex $B/root/cls $B/root/dex $B/pkg/app $B/pkg/bin $B/usb/packages
 
