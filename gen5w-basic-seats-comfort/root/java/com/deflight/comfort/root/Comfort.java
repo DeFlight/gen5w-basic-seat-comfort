@@ -67,7 +67,7 @@ import java.util.regex.Pattern;
 public final class Comfort {
     private Comfort() {}
 
-    static final String VERSION = "1.2.4";
+    static final String VERSION = "1.2.5";
     static final File APP = new File("/data/data/com.deflight.comfort/files");
     static final int SEAT_OFF = 2;
     static final long WAKE_GAP_MS = 60000, TEMP_WAIT_MS = 180000, DASH_WAIT_MS = 60000, TEMP_MS = 15000, STATE_MS = 4000;
@@ -306,14 +306,16 @@ public final class Comfort {
     }
 
     /** sets some keys of HMG-API's saved values, keeping the others (setting-set replaces them all) */
-    static synchronized void hmgapiPut(String... kv) {
+    static synchronized boolean hmgapiPut(String... kv) {
         try {
             org.json.JSONObject o = hmgapiSettings();
             for (int i = 0; i + 1 < kv.length; i += 2) o.put(kv[i], kv[i + 1]);
             String[] r = hmgapid("setting-set", o.toString());
-            if (r == null || !"0".equals(r[0])) log("setting-set: " + (r == null ? "no answer" : r[1].trim()));
+            if (r == null || !"0".equals(r[0])) { log("setting-set: " + (r == null ? "no answer" : r[1].trim())); return false; }
+            return true;
         } catch (Exception e) {
             log("setting-set: " + e);
+            return false;
         }
     }
 
@@ -445,13 +447,14 @@ public final class Comfort {
             if (f != null) v = String.valueOf(f);
             else if (shownTemp != null) v = shownTemp;   // no new reading: keep the last one
         }
-        if (v.equals(shownTemp)) return;
-        shownTemp = v;
-        if (HMGAPI) { hmgapiPut("outside_f", v); return; }
-        writeApp("outside.txt", v);
+        // written when it changes, and again every minute: the screen's copy can be missing (the app's
+        // folder didn't exist yet, an update cleared it) or overwritten
+        if (v.equals(shownTemp) && SystemClock.elapsedRealtime() - tempWritten < 60000 && (HMGAPI || new File(APP, "outside.txt").isFile())) return;
+        if (HMGAPI ? hmgapiPut("outside_f", v) : writeApp("outside.txt", v)) { shownTemp = v; tempWritten = SystemClock.elapsedRealtime(); }
     }
 
     static String shownState = null;
+    static long stateWritten, tempWritten;
 
     /** what the seats and wheel are doing now, for the app's "Current": "driver,passenger,wheel". Written only when it changes */
     static void publishState(Boolean ign) {
@@ -472,10 +475,8 @@ public final class Comfort {
             }
             v = step(drv) + "," + step(ast) + "," + (whl == null ? "" : whl);
         }
-        if (v.equals(shownState)) return;
-        shownState = v;
-        if (HMGAPI) { hmgapiPut("now", v); return; }
-        writeApp("now.txt", v);
+        if (v.equals(shownState) && SystemClock.elapsedRealtime() - stateWritten < 60000 && (HMGAPI || new File(APP, "now.txt").isFile())) return;
+        if (HMGAPI ? hmgapiPut("now", v) : writeApp("now.txt", v)) { shownState = v; stateWritten = SystemClock.elapsedRealtime(); }
     }
 
     // ---- NEMESIS only: values the car only pushes to listeners ----
@@ -721,15 +722,17 @@ public final class Comfort {
     }
 
     /** a file in the app's folder, readable by the app */
-    static void writeApp(String name, String text) {
-        if (!APP.isDirectory()) return;
+    static boolean writeApp(String name, String text) {
+        if (!APP.isDirectory()) return false;
         File f = new File(APP, name);
         try {
             FileOutputStream out = new FileOutputStream(f);
             try { out.write(text.getBytes("UTF-8")); } finally { out.close(); }
             f.setReadable(true, false);
+            return true;
         } catch (IOException e) {
             log(name + ": " + e);
+            return false;
         }
     }
 

@@ -1,7 +1,7 @@
 {
   "id": "gen5w-basic-seats-comfort",
   "name": "Gen5W Basic Seat Comfort",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "hmgapi": ">=1.0.0",
   "authors": [
     "DeFlight, LLC"
