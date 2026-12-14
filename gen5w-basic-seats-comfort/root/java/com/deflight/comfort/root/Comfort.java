@@ -67,7 +67,7 @@ import java.util.regex.Pattern;
 public final class Comfort {
     private Comfort() {}
 
-    static final String VERSION = "1.2.5";
+    static final String VERSION = "1.2.6";
     static final File APP = new File("/data/data/com.deflight.comfort/files");
     static final int SEAT_OFF = 2;
     static final long WAKE_GAP_MS = 60000, TEMP_WAIT_MS = 180000, DASH_WAIT_MS = 60000, TEMP_MS = 15000, STATE_MS = 4000;
@@ -465,13 +465,15 @@ public final class Comfort {
                 drv = vehicle("seat_state.driver");
                 ast = vehicle("seat_state.passenger");
                 whl = vehicle("wheel_heat");
-                if (whl != null) whl = "0".equals(whl.trim()) ? "0" : "1";
+                if (whl != null) {   // on only when positive: the car sends 0 or -1 for off
+                    try { whl = Integer.parseInt(whl.trim()) > 0 ? "1" : "0"; } catch (NumberFormatException e) { whl = null; }
+                }
             } else {
                 drv = step(bcm("getDrvSeatHeatState"));
                 ast = step(bcm("getAstSeatHeatState"));
                 listenBcm();
                 int w = wheelPush;
-                whl = w == Integer.MIN_VALUE ? null : (w != 0 ? "1" : "0");
+                whl = w == Integer.MIN_VALUE ? null : (w > 0 ? "1" : "0");   // 0 and -1 are both off
             }
             v = step(drv) + "," + step(ast) + "," + (whl == null ? "" : whl);
         }
